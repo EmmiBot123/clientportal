@@ -1,69 +1,101 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import React, { useEffect } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ArrowRight, CircuitBoard, LogIn } from "lucide-react";
+import { AppNavbar } from "@/components/AppNavbar";
+import { CallModal } from "@/components/CallModal";
+import { DemoBanner } from "@/components/DemoBanner";
+import { useAuth } from "@/context/AuthContext";
+import { getDashboardLabel, getDashboardRoute } from "@/lib/role-routing";
+import { PCB_STAGES } from "@/types/pcb";
+
+export default function HomePage() {
+  const router = useRouter();
+  const { user, loading, isDemoMode } = useAuth();
+
+  useEffect(() => {
+    if (!isDemoMode && !loading && user) {
+      router.replace(getDashboardRoute(user.role));
+    }
+  }, [isDemoMode, loading, user, router]);
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+    <div className="flex min-h-dvh flex-col">
+      <AppNavbar />
+      <DemoBanner />
+
+      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col justify-center px-5 py-16">
+        <section className="space-y-6">
+          <div className="space-y-3">
+            <p className="text-xs font-medium uppercase tracking-wider text-[var(--fg-muted)]">
+              Aronlabz Engineering Portal
+            </p>
+            <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+              PCB design, fabrication tracking, and engineering reviews.
+            </h1>
+            <p className="max-w-2xl text-sm leading-relaxed text-[var(--fg-muted)] sm:text-base">
+              Submit board specifications, follow fabrication stages, review layout renders,
+              and join direct voice, video, or screen-share calls from one workspace.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            {user ? (
+              <Link
+                href={getDashboardRoute(user.role)}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-emerald-600 px-5 text-sm font-medium text-white transition hover:bg-emerald-700"
+              >
+                <CircuitBoard className="h-4 w-4" aria-hidden="true" />
+                {getDashboardLabel(user.role)}
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            ) : (
+              <Link
+                href="/auth"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-emerald-600 px-5 text-sm font-medium text-white transition hover:bg-emerald-700"
+              >
+                <LogIn className="h-4 w-4" aria-hidden="true" />
+                Sign In
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            )}
+            <span className="text-xs text-[var(--fg-muted)]">
+              Automatically opens your Client, Staff, or Admin dashboard.
+            </span>
+          </div>
+        </section>
+
+        <section className="mt-14 border-t border-[var(--border-col)] pt-8">
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
+            <div>
+              <h2 className="text-sm font-semibold">1. Submit Specs</h2>
+              <p className="mt-1 text-xs leading-relaxed text-[var(--fg-muted)]">
+                Provide layer stackup, dimensions, finish, quantity, and Gerber or BOM files.
+              </p>
+            </div>
+            <div>
+              <h2 className="text-sm font-semibold">2. Track Stages</h2>
+              <p className="mt-1 text-xs leading-relaxed text-[var(--fg-muted)]">
+                Follow progress across {PCB_STAGES.length} stages with board photos, pin notes, and chat.
+              </p>
+            </div>
+            <div>
+              <h2 className="text-sm font-semibold">3. Review &amp; Call</h2>
+              <p className="mt-1 text-xs leading-relaxed text-[var(--fg-muted)]">
+                Approve layouts or start a 1-on-1 or group screen-share call with your team.
+              </p>
+            </div>
+          </div>
+        </section>
       </main>
+
+      <CallModal
+        currentUser={user}
+        outgoingTarget={null}
+        onClearOutgoing={() => {}}
+      />
     </div>
   );
 }

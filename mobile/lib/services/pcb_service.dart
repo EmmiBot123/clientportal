@@ -1,0 +1,493 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
+
+import '../firebase_options.dart';
+import '../models/pcb_models.dart';
+
+/// Firestore data service sharing the exact schema and rules of the Aronlabz web app.
+class PcbService {
+  final FirebaseFirestore _db = FirebaseFirestore.instance;
+
+  Stream<List<PcbProject>> streamProjectsForUser(AppUser user) {
+    final col = _db.collection('projects');
+    final Query<Map<String, dynamic>> q;
+    if (user.role == 'admin') {
+      q = col.orderBy('updatedAt', descending: true);
+    } else if (user.role == 'staff') {
+      q = col.where('assignedStaffId', isEqualTo: user.uid);
+    } else {
+      q = col.where('clientId', isEqualTo: user.uid);
+    }
+
+    return q.snapshots().map((snap) {
+      final list = snap.docs
+          .map((d) => PcbProject.fromMap(d.data(), d.id))
+          .toList();
+      list.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+      return list;
+    });
+  }
+
+  Stream<List<AppUser>> streamAllUsers() {
+    return _db.collection('users').snapshots().map((snap) {
+      final list = snap.docs
+          .map((d) => AppUser.fromMap(d.data(), d.id))
+          .toList();
+      list.sort((a, b) => a.name.compareTo(b.name));
+      return list;
+    });
+  }
+
+  Stream<List<ProjectImage>> streamProjectImages(String projectId) {
+    return _db
+        .collection('projects')
+        .doc(projectId)
+        .collection('images')
+        .orderBy('createdAt', descending: true)
+        .snapshots()
+        .map(
+          (snap) => snap.docs
+              .map((d) => ProjectImage.fromMap(d.data(), d.id))
+              .toList(),
+        );
+  }
+
+  Stream<List<ProjectMessage>> streamProjectMessages(String projectId) {
+    return _db
+        .collection('projects')
+        .doc(projectId)
+        .collection('messages')
+        .orderBy('createdAt', descending: false)
+        .snapshots()
+        .map(
+          (snap) => snap.docs
+              .map((d) => ProjectMessage.fromMap(d.data(), d.id))
+              .toList(),
+        );
+  }
+
+  Stream<List<ProjectMeeting>> streamProjectMeetings(String projectId) {
+    return _db
+        .collection('projects')
+        .doc(projectId)
+        .collection('meetings')
+        .orderBy('scheduledFor', descending: false)
+        .snapshots()
+        .map(
+          (snap) => snap.docs
+              .map((d) => ProjectMeeting.fromMap(d.data(), d.id))
+              .toList(),
+        );
+  }
+
+  Stream<List<AppNotification>> streamNotifications(AppUser user) {
+    final col = _db.collection('notifications');
+    final q = user.role == 'admin'
+        ? col.where('recipientRole', isEqualTo: 'admin')
+        : col.where('recipientUid', isEqualTo: user.uid);
+
+    return q.snapshots().map((snap) {
+      final list = snap.docs
+          .map((d) => AppNotification.fromMap(d.data(), d.id))
+          .toList();
+      list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      return list;
+    });
+  }
+
+  Future<String> createProject({
+    required AppUser client,
+    required String title,
+    required String description,
+    required PcbSpecs specs,
+  }) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final ref = _db.collection('projects').doc();
+    await ref.set({
+      'title': title.trim(),
+      'description': description.trim(),
+      'clientId': client.uid,
+      'clientName': client.name,
+      'clientEmail': client.email,
+      if (client.phone != null && client.phone!.isNotEmpty)
+        'clientPhone': client.phone,
+      'pcbSpecs': specs.toMap(),
+      'attachments': <Map<String, dynamic>>[],
+      'stage': 'Request Submitted',
+      'assignedStaffId': null,
+      'assignedStaffName': null,
+      'stageHistory': [
+        {
+          'stage': 'Request Submitted',
+          'note': 'Project submitted by client from mobile app.',
+          'updatedBy': client.name,
+          'updatedAt': now,
+        },
+      ],
+      'createdAt': now,
+      'updatedAt': now,
+    });
+
+    await _db.collection('notifications').add({
+      'recipientRole': 'admin',
+      'recipientUid': null,
+      'projectId': ref.id,
+      'projectTitle': title.trim(),
+      'title': 'New Project: ${title.trim()}',
+      'body': '${client.name} created a new ${specs.layers} PCB project.',
+      'type': 'new_request',
+      'read': false,
+      'createdAt': now,
+    });
+
+    return ref.id;
+  }
+
+  Future<void> assignStaffToProject({
+    required PcbProject project,
+    required AppUser staff,
+    required String adminName,
+    String? note,
+  }) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final nextStage = project.stage == 'Request Submitted' ? 'Assigned' : project.stage;
+    final history = [
+      ...project.stageHistory.map((h) => h.toMap()),
+      {
+        'stage': nextStage,
+        'note': (note != null && note.trim().isNotEmpty)
+            ? note.trim()
+            : 'Assigned to engineer ${staff.name}.',
+        'updatedBy': adminName,
+        'updatedAt': now,
+      },
+    ];
+
+    await _db.collection('projects').doc(project.id).update({
+      'assignedStaffId': staff.uid,
+      'assignedStaffName': staff.name,
+      'stage': nextStage,
+      'stageHistory': history,
+      'updatedAt': now,
+    });
+
+    await _db.collection('notifications').add({
+      'recipientRole': 'staff',
+      'recipientUid': staff.uid,
+      'projectId': project.id,
+      'projectTitle': project.title,
+      'title': 'Project Assigned: ${project.title}',
+      'body': '$adminName assigned ${project.title} to you.',
+      'type': 'assigned',
+      'read': false,
+      'createdAt': now,
+    });
+  }
+
+  Future<void> updateProjectStage({
+    required PcbProject project,
+    required String nextStage,
+    required String note,
+    required String staffName,
+  }) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final history = [
+      ...project.stageHistory.map((h) => h.toMap()),
+      {
+        'stage': nextStage,
+        'note': note.trim().isNotEmpty ? note.trim() : 'Moved to $nextStage.',
+        'updatedBy': staffName,
+        'updatedAt': now,
+      },
+    ];
+
+    await _db.collection('projects').doc(project.id).update({
+      'stage': nextStage,
+      'stageHistory': history,
+      'updatedAt': now,
+    });
+
+    await _db.collection('notifications').add({
+      'recipientRole': 'client',
+      'recipientUid': project.clientId,
+      'projectId': project.id,
+      'projectTitle': project.title,
+      'title': 'Stage Update: $nextStage',
+      'body': '${project.title} moved to $nextStage by $staffName.',
+      'type': 'stage_update',
+      'read': false,
+      'createdAt': now,
+    });
+  }
+
+  Future<void> updateProjectQuote({
+    required PcbProject project,
+    required double amount,
+    required String currency,
+    required int estimatedDays,
+  }) async {
+    await _db.collection('projects').doc(project.id).update({
+      'quotedAmount': amount,
+      'currency': currency,
+      'estimatedDays': estimatedDays,
+      'quoteStatus': 'pending',
+      'updatedAt': DateTime.now().millisecondsSinceEpoch,
+    });
+  }
+
+  Future<void> updateQuoteStatus({
+    required PcbProject project,
+    required String quoteStatus,
+    required String actorName,
+  }) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await _db.collection('projects').doc(project.id).update({
+      'quoteStatus': quoteStatus,
+      'updatedAt': now,
+    });
+
+    await _db.collection('notifications').add({
+      'recipientRole': 'admin',
+      'recipientUid': null,
+      'projectId': project.id,
+      'projectTitle': project.title,
+      'title': quoteStatus == 'accepted'
+          ? 'Quote Accepted: ${project.title}'
+          : 'Quote Revision Requested: ${project.title}',
+      'body': '$actorName marked the quote as ${quoteStatus.replaceAll('_', ' ')}.',
+      'type': 'stage_update',
+      'read': false,
+      'createdAt': now,
+    });
+  }
+
+  Future<void> updateDfmChecklist({
+    required String projectId,
+    required List<DfmChecklistItem> checklist,
+  }) async {
+    await _db.collection('projects').doc(projectId).update({
+      'dfmChecklist': checklist.map((c) => c.toMap()).toList(),
+      'updatedAt': DateTime.now().millisecondsSinceEpoch,
+    });
+  }
+
+  Future<void> updateShippingInfo({
+    required PcbProject project,
+    required ShippingInfo shippingInfo,
+  }) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await _db.collection('projects').doc(project.id).update({
+      'shippingInfo': shippingInfo.toMap(),
+      'updatedAt': now,
+    });
+
+    await _db.collection('notifications').add({
+      'recipientRole': 'client',
+      'recipientUid': project.clientId,
+      'projectId': project.id,
+      'projectTitle': project.title,
+      'title': 'Shipment Updated: ${project.title}',
+      'body':
+          '${shippingInfo.courier} (${shippingInfo.trackingNumber}) — ${shippingInfo.status}.',
+      'type': 'stage_update',
+      'read': false,
+      'createdAt': now,
+    });
+  }
+
+  Future<void> uploadProjectImageBytes({
+    required PcbProject project,
+    required Uint8List bytes,
+    required String caption,
+    required String stage,
+    required AppUser uploader,
+  }) async {
+    final dataUrl = 'data:image/jpeg;base64,${base64Encode(bytes)}';
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await _db
+        .collection('projects')
+        .doc(project.id)
+        .collection('images')
+        .add({
+          'projectId': project.id,
+          'url': dataUrl,
+          'caption': caption.trim(),
+          'stage': stage,
+          'uploadedByUid': uploader.uid,
+          'uploadedByName': uploader.name,
+          'createdAt': now,
+        });
+
+    await _db.collection('projects').doc(project.id).update({'updatedAt': now});
+    await _db.collection('notifications').add({
+      'recipientRole': 'client',
+      'recipientUid': project.clientId,
+      'projectId': project.id,
+      'projectTitle': project.title,
+      'title': 'New PCB Photo: ${project.title}',
+      'body': '${uploader.name} uploaded a photo for $stage.',
+      'type': 'new_image',
+      'read': false,
+      'createdAt': now,
+    });
+  }
+
+  Future<void> sendProjectMessage({
+    required PcbProject project,
+    required AppUser sender,
+    required String text,
+    Uint8List? imageBytes,
+  }) async {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty && imageBytes == null) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final data = <String, dynamic>{
+      'projectId': project.id,
+      'senderUid': sender.uid,
+      'senderName': sender.name,
+      'senderRole': sender.role,
+      'text': trimmed.isNotEmpty ? trimmed : 'Shared an image',
+      'createdAt': now,
+    };
+    if (imageBytes != null) {
+      data['imageUrl'] = 'data:image/jpeg;base64,${base64Encode(imageBytes)}';
+    }
+    await _db
+        .collection('projects')
+        .doc(project.id)
+        .collection('messages')
+        .add(data);
+
+    final recipientUid = sender.role == 'client'
+        ? project.assignedStaffId
+        : project.clientId;
+    if (recipientUid != null && recipientUid.isNotEmpty) {
+      await _db.collection('notifications').add({
+        'recipientRole': sender.role == 'client' ? 'staff' : 'client',
+        'recipientUid': recipientUid,
+        'projectId': project.id,
+        'projectTitle': project.title,
+        'title': 'Message from ${sender.name}',
+        'body': trimmed.isNotEmpty ? trimmed : 'Sent a photo.',
+        'type': 'new_message',
+        'read': false,
+        'createdAt': now,
+      });
+    }
+  }
+
+  Future<void> scheduleProjectMeeting({
+    required PcbProject project,
+    required AppUser creator,
+    required String title,
+    required String meetingType,
+    required int scheduledFor,
+    required int durationMinutes,
+    required String agenda,
+  }) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await _db
+        .collection('projects')
+        .doc(project.id)
+        .collection('meetings')
+        .add({
+          'projectId': project.id,
+          'projectTitle': project.title,
+          'title': title.trim(),
+          'meetingType': meetingType,
+          'scheduledFor': scheduledFor,
+          'durationMinutes': durationMinutes,
+          'agenda': agenda.trim(),
+          'status': 'scheduled',
+          'createdByUid': creator.uid,
+          'createdByName': creator.name,
+          'createdByRole': creator.role,
+          'createdAt': now,
+        });
+  }
+
+  Future<void> updateMeetingStatus({
+    required String projectId,
+    required String meetingId,
+    required String status,
+  }) async {
+    await _db
+        .collection('projects')
+        .doc(projectId)
+        .collection('meetings')
+        .doc(meetingId)
+        .update({'status': status});
+  }
+
+  Future<void> markNotificationRead(String notifId) async {
+    await _db.collection('notifications').doc(notifId).update({'read': true});
+  }
+
+  Future<void> updateUserRole({
+    required String uid,
+    required String role,
+  }) async {
+    await _db.collection('users').doc(uid).update({
+      'role': role,
+      'updatedAt': DateTime.now().millisecondsSinceEpoch,
+    });
+  }
+
+  Future<void> updateUserAvailability(String uid, String availability) async {
+    await _db.collection('users').doc(uid).update({
+      'availability': availability,
+      'updatedAt': DateTime.now().millisecondsSinceEpoch,
+    });
+  }
+
+  Future<void> deleteUserAccountByAdmin(String uid) async {
+    await _db.collection('users').doc(uid).delete();
+  }
+
+  Future<void> deleteProjectByAdmin(String projectId) async {
+    await _db.collection('projects').doc(projectId).delete();
+  }
+
+  /// Creates a Staff Auth + Firestore user using a secondary FirebaseApp
+  /// so the Admin stays signed in.
+  Future<void> createStaffAccountByAdmin({
+    required String name,
+    required String email,
+    required String tempPassword,
+    String? specialty,
+  }) async {
+    final appName = 'staff-creator-${DateTime.now().millisecondsSinceEpoch}';
+    final secondaryApp = await Firebase.initializeApp(
+      name: appName,
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+    try {
+      final secondaryAuth = FirebaseAuth.instanceFor(app: secondaryApp);
+      final cred = await secondaryAuth.createUserWithEmailAndPassword(
+        email: email.trim(),
+        password: tempPassword,
+      );
+      await cred.user?.updateDisplayName(name.trim());
+      final uid = cred.user!.uid;
+      final now = DateTime.now().millisecondsSinceEpoch;
+      await _db.collection('users').doc(uid).set({
+        'uid': uid,
+        'name': name.trim(),
+        'email': email.trim(),
+        'role': 'staff',
+        if (specialty != null && specialty.trim().isNotEmpty)
+          'specialty': specialty.trim(),
+        'mustChangePassword': true,
+        'avatarColor': '#059669',
+        'createdAt': now,
+      });
+      await secondaryAuth.signOut();
+    } finally {
+      await secondaryApp.delete();
+    }
+  }
+}

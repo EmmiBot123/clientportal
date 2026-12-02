@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "273083615193",
+    "project_id": "clientpcb-44696",
+    "storage_bucket": "clientpcb-44696.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:273083615193:android:c33b23d35adae343e47bc8",
+        "android_client_info": {
+          "package_name": "com.aronlabz.aronlabz_mobile"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCFjA85noDHwfN6VKWXZkQa_hrxlyw5Dxs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

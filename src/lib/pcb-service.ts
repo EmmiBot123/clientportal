@@ -1,0 +1,1482 @@
+import { deleteApp, initializeApp } from "firebase/app";
+import {
+  createUserWithEmailAndPassword,
+  getAuth,
+  sendPasswordResetEmail,
+  signOut as firebaseSignOut,
+  updateProfile,
+} from "firebase/auth";
+import {
+  addDoc,
+  collection,
+  deleteDoc,
+  doc,
+  onSnapshot,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+  writeBatch,
+  type Unsubscribe,
+} from "firebase/firestore";
+import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
+import {
+  readDemoDb,
+  subscribeDemoDb,
+  writeDemoDb,
+} from "@/lib/demo-store";
+import {
+  getFirebaseConfigObject,
+  getFirebaseServices,
+  isFirebaseConfigured,
+} from "@/lib/firebase";
+import type {
+  AppNotification,
+  AppUser,
+  CallType,
+  DfmChecklistItem,
+  ImageAnnotation,
+  MeetingStatus,
+  NotificationType,
+  PcbProject,
+  PcbSpecs,
+  PcbStage,
+  ProjectAttachment,
+  ProjectImage,
+  ProjectMeeting,
+  ProjectMessage,
+  QuoteStatus,
+  ReplyPreview,
+  ShippingInfo,
+  UserAvailability,
+  UserRole,
+} from "@/types/pcb";
+
+function makeId(prefix: string): string {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
+    return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
+  }
+  return `${prefix}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+async function triggerEmailNotification(payload: {
+  event: string;
+  projectTitle: string;
+  recipientEmail?: string;
+  actorName: string;
+  details: string;
+}): Promise<void> {
+  try {
+    await fetch("/api/notify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+  } catch {
+    // Email notification is best-effort; never block UI mutations.
+  }
+}
+
+function fileToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error("Could not read file"));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function compressImageToDataUrl(
+  file: File,
+  maxLength = 650000
+): Promise<string> {
+  if (
+    file.size <= 350000 &&
+    ["image/png", "image/jpeg", "image/jpg", "image/webp", "image/gif"].includes(
+      file.type
+    )
+  ) {
+    return fileToDataUrl(file);
+  }
+
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("Unsupported image format"));
+      el.src = objectUrl;
+    });
+
+    const maxDim = 1280;
+    const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+    const width = Math.max(1, Math.round(img.width * scale));
+    const height = Math.max(1, Math.round(img.height * scale));
+
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      throw new Error("Canvas context unavailable");
+    }
+    ctx.drawImage(img, 0, 0, width, height);
+
+    for (const quality of [0.82, 0.68, 0.52, 0.38]) {
+      const jpegUrl = canvas.toDataURL("image/jpeg", quality);
+      if (jpegUrl.length <= maxLength) {
+        return jpegUrl;
+      }
+    }
+
+    throw new Error(
+      "Image is too large even after compression. Please use a smaller image."
+    );
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
+const useFirebaseStorage =
+  process.env.NEXT_PUBLIC_ENABLE_FIREBASE_STORAGE === "true";
+
+function logSnapshotError(scope: string, err: unknown) {
+  if (!getFirebaseServices()?.auth.currentUser) return;
+  console.warn(`[Aronlabz Firestore] ${scope} listener:`, err);
+}
+
+export function subscribeStaffUsers(cb: (staff: AppUser[]) => void): Unsubscribe {
+  const fb = getFirebaseServices();
+  if (!fb) {
+    const emit = () => {
+      const db = readDemoDb();
+      cb(db.users.filter((u) => u.role === "staff"));
+    };
+    emit();
+    return subscribeDemoDb(emit);
+  }
+
+  const q = query(collection(fb.db, "users"), where("role", "==", "staff"));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const list: AppUser[] = snap.docs.map((d) => d.data() as AppUser);
+      cb(list);
+    },
+    (err) => logSnapshotError("staff", err)
+  );
+}
+
+export function subscribeAllUsers(cb: (users: AppUser[]) => void): Unsubscribe {
+  const fb = getFirebaseServices();
+  if (!fb) {
+    const emit = () => cb(readDemoDb().users);
+    emit();
+    return subscribeDemoDb(emit);
+  }
+
+  return onSnapshot(
+    collection(fb.db, "users"),
+    (snap) => {
+      const list: AppUser[] = snap.docs.map((d) => d.data() as AppUser);
+      cb(list);
+    },
+    (err) => logSnapshotError("users", err)
+  );
+}
+
+export function subscribeProjectsForUser(
+  user: AppUser | null,
+  cb: (projects: PcbProject[]) => void
+): Unsubscribe {
+  if (!user) {
+    cb([]);
+    return () => {};
+  }
+
+  const fb = getFirebaseServices();
+  if (!fb) {
+    const emit = () => {
+      const all = readDemoDb().projects;
+      const filtered =
+        user.role === "admin"
+          ? all
+          : user.role === "staff"
+          ? all.filter((p) => p.assignedStaffId === user.uid)
+          : all.filter((p) => p.clientId === user.uid);
+      cb([...filtered].sort((a, b) => b.updatedAt - a.updatedAt));
+    };
+    emit();
+    return subscribeDemoDb(emit);
+  }
+
+  const col = collection(fb.db, "projects");
+  const q =
+    user.role === "admin"
+      ? query(col, orderBy("updatedAt", "desc"))
+      : user.role === "staff"
+      ? query(col, where("assignedStaffId", "==", user.uid))
+      : query(col, where("clientId", "==", user.uid));
+
+  return onSnapshot(
+    q,
+    (snap) => {
+      const list = snap.docs.map((d) => ({ ...(d.data() as PcbProject), id: d.id }));
+      list.sort((a, b) => b.updatedAt - a.updatedAt);
+      cb(list);
+    },
+    (err) => logSnapshotError("projects", err)
+  );
+}
+
+export function subscribeProjectImages(
+  projectId: string | null,
+  cb: (images: ProjectImage[]) => void
+): Unsubscribe {
+  if (!projectId) {
+    cb([]);
+    return () => {};
+  }
+
+  const fb = getFirebaseServices();
+  if (!fb) {
+    const emit = () => {
+      const imgs = readDemoDb().images.filter((i) => i.projectId === projectId);
+      cb([...imgs].sort((a, b) => b.createdAt - a.createdAt));
+    };
+    emit();
+    return subscribeDemoDb(emit);
+  }
+
+  const q = query(
+    collection(fb.db, "projects", projectId, "images"),
+    orderBy("createdAt", "desc")
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      cb(snap.docs.map((d) => ({ ...(d.data() as ProjectImage), id: d.id })));
+    },
+    (err) => logSnapshotError("images", err)
+  );
+}
+
+export function subscribeProjectMessages(
+  projectId: string | null,
+  cb: (messages: ProjectMessage[]) => void
+): Unsubscribe {
+  if (!projectId) {
+    cb([]);
+    return () => {};
+  }
+
+  const fb = getFirebaseServices();
+  if (!fb) {
+    const emit = () => {
+      const msgs = readDemoDb().messages.filter((m) => m.projectId === projectId);
+      cb([...msgs].sort((a, b) => a.createdAt - b.createdAt));
+    };
+    emit();
+    return subscribeDemoDb(emit);
+  }
+
+  const q = query(
+    collection(fb.db, "projects", projectId, "messages"),
+    orderBy("createdAt", "asc")
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      cb(snap.docs.map((d) => ({ ...(d.data() as ProjectMessage), id: d.id })));
+    },
+    (err) => logSnapshotError("messages", err)
+  );
+}
+
+export function subscribeNotifications(
+  user: AppUser | null,
+  cb: (notifications: AppNotification[]) => void
+): Unsubscribe {
+  if (!user) {
+    cb([]);
+    return () => {};
+  }
+
+  const fb = getFirebaseServices();
+  if (!fb) {
+    const emit = () => {
+      const items = readDemoDb().notifications.filter(
+        (n) =>
+          n.recipientUid === user.uid ||
+          (user.role === "admin" && n.recipientRole === "admin")
+      );
+      cb([...items].sort((a, b) => b.createdAt - a.createdAt));
+    };
+    emit();
+    return subscribeDemoDb(emit);
+  }
+
+  const col = collection(fb.db, "notifications");
+  const q =
+    user.role === "admin"
+      ? query(col, where("recipientRole", "==", "admin"))
+      : query(col, where("recipientUid", "==", user.uid));
+
+  return onSnapshot(
+    q,
+    (snap) => {
+      const items = snap.docs.map((d) => ({
+        ...(d.data() as AppNotification),
+        id: d.id,
+      }));
+      items.sort((a, b) => b.createdAt - a.createdAt);
+      cb(items);
+    },
+    (err) => logSnapshotError("notifications", err)
+  );
+}
+
+export async function createPcbRequest(input: {
+  client: AppUser;
+  title: string;
+  description: string;
+  pcbSpecs: PcbSpecs;
+  attachmentFiles?: File[];
+}): Promise<string> {
+  const now = Date.now();
+  const fb = getFirebaseServices();
+  const attachments: ProjectAttachment[] = [];
+
+  if (!fb) {
+    if (input.attachmentFiles?.length) {
+      for (const file of input.attachmentFiles) {
+        const url =
+          file.size <= 2 * 1024 * 1024 ? await fileToDataUrl(file) : "#";
+        attachments.push({ name: file.name, url });
+      }
+    }
+    const projectId = makeId("proj");
+    const newProject: PcbProject = {
+      id: projectId,
+      title: input.title,
+      description: input.description,
+      clientId: input.client.uid,
+      clientName: input.client.name,
+      clientEmail: input.client.email,
+      clientPhone: input.client.phone,
+      pcbSpecs: input.pcbSpecs,
+      attachments,
+      stage: "Request Submitted",
+      assignedStaffId: null,
+      assignedStaffName: null,
+      stageHistory: [
+        {
+          stage: "Request Submitted",
+          note: "PCB work request submitted by client.",
+          updatedBy: input.client.name,
+          updatedAt: now,
+        },
+      ],
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    const notif: AppNotification = {
+      id: makeId("notif"),
+      recipientRole: "admin",
+      recipientUid: null,
+      projectId,
+      projectTitle: input.title,
+      title: "New PCB Request Submitted",
+      body: `${input.client.name} requested ${input.pcbSpecs.layers} (${input.pcbSpecs.dimensionsMm}, qty ${input.pcbSpecs.quantity}).`,
+      type: "new_request",
+      read: false,
+      createdAt: now,
+    };
+
+    writeDemoDb((db) => ({
+      ...db,
+      projects: [newProject, ...db.projects],
+      notifications: [notif, ...db.notifications],
+    }));
+
+    void triggerEmailNotification({
+      event: "new_request",
+      projectTitle: input.title,
+      actorName: input.client.name,
+      details: `${input.pcbSpecs.layers}, ${input.pcbSpecs.dimensionsMm}, qty ${input.pcbSpecs.quantity}`,
+    });
+
+    return projectId;
+  }
+
+  const projectRef = doc(collection(fb.db, "projects"));
+  if (input.attachmentFiles?.length) {
+    for (const file of input.attachmentFiles) {
+      if (useFirebaseStorage) {
+        const storageRef = ref(
+          fb.storage,
+          `projects/${projectRef.id}/attachments/${now}-${file.name}`
+        );
+        await uploadBytes(storageRef, file);
+        const url = await getDownloadURL(storageRef);
+        attachments.push({ name: file.name, url });
+      } else if (file.size <= 250 * 1024) {
+        const dataUrl = await fileToDataUrl(file);
+        attachments.push({ name: file.name.slice(0, 280), url: dataUrl });
+      } else {
+        attachments.push({
+          name: `${file.name.slice(0, 240)} (>250KB — share during call)`,
+          url: "#",
+        });
+      }
+    }
+  }
+
+  const projectData: Omit<PcbProject, "id"> = {
+    title: input.title,
+    description: input.description,
+    clientId: input.client.uid,
+    clientName: input.client.name,
+    clientEmail: input.client.email,
+    clientPhone: input.client.phone || "",
+    pcbSpecs: input.pcbSpecs,
+    attachments,
+    stage: "Request Submitted",
+    assignedStaffId: null,
+    assignedStaffName: null,
+    stageHistory: [
+      {
+        stage: "Request Submitted",
+        note: "PCB work request submitted by client.",
+        updatedBy: input.client.name,
+        updatedAt: now,
+      },
+    ],
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  await setDoc(projectRef, projectData);
+  await addDoc(collection(fb.db, "notifications"), {
+    recipientRole: "admin",
+    recipientUid: null,
+    projectId: projectRef.id,
+    projectTitle: input.title,
+    title: "New PCB Request Submitted",
+    body: `${input.client.name} requested ${input.pcbSpecs.layers} (${input.pcbSpecs.dimensionsMm}, qty ${input.pcbSpecs.quantity}).`,
+    type: "new_request" as NotificationType,
+    read: false,
+    createdAt: now,
+  });
+
+  void triggerEmailNotification({
+    event: "new_request",
+    projectTitle: input.title,
+    actorName: input.client.name,
+    details: `${input.pcbSpecs.layers}, ${input.pcbSpecs.dimensionsMm}, qty ${input.pcbSpecs.quantity}`,
+  });
+
+  return projectRef.id;
+}
+
+export async function assignStaffToProject(input: {
+  project: PcbProject;
+  staff: AppUser;
+  adminName: string;
+  note?: string;
+}): Promise<void> {
+  const now = Date.now();
+  const nextStage: PcbStage =
+    input.project.stage === "Request Submitted" ? "Assigned" : input.project.stage;
+  const historyEntry = {
+    stage: nextStage,
+    note: input.note?.trim() || `Assigned to engineer ${input.staff.name}.`,
+    updatedBy: input.adminName,
+    updatedAt: now,
+  };
+
+  const fb = getFirebaseServices();
+  if (!fb) {
+    const staffNotif: AppNotification = {
+      id: makeId("notif"),
+      recipientRole: "staff",
+      recipientUid: input.staff.uid,
+      projectId: input.project.id,
+      projectTitle: input.project.title,
+      title: "New PCB Project Assigned",
+      body: `${input.adminName} assigned "${input.project.title}" to you.`,
+      type: "assigned",
+      read: false,
+      createdAt: now,
+    };
+    const clientNotif: AppNotification = {
+      id: makeId("notif"),
+      recipientRole: "client",
+      recipientUid: input.project.clientId,
+      projectId: input.project.id,
+      projectTitle: input.project.title,
+      title: "Engineer Assigned to Your PCB",
+      body: `${input.staff.name} has been assigned to "${input.project.title}".`,
+      type: "assigned",
+      read: false,
+      createdAt: now,
+    };
+
+    writeDemoDb((db) => ({
+      ...db,
+      projects: db.projects.map((p) =>
+        p.id === input.project.id
+          ? {
+              ...p,
+              assignedStaffId: input.staff.uid,
+              assignedStaffName: input.staff.name,
+              stage: nextStage,
+              stageHistory: [...p.stageHistory, historyEntry],
+              updatedAt: now,
+            }
+          : p
+      ),
+      notifications: [staffNotif, clientNotif, ...db.notifications],
+    }));
+
+    void triggerEmailNotification({
+      event: "assigned",
+      projectTitle: input.project.title,
+      recipientEmail: input.project.clientEmail,
+      actorName: input.staff.name,
+      details: historyEntry.note,
+    });
+    return;
+  }
+
+  const batch = writeBatch(fb.db);
+  const projRef = doc(fb.db, "projects", input.project.id);
+  batch.update(projRef, {
+    assignedStaffId: input.staff.uid,
+    assignedStaffName: input.staff.name,
+    stage: nextStage,
+    stageHistory: [...input.project.stageHistory, historyEntry],
+    updatedAt: now,
+  });
+
+  batch.set(doc(collection(fb.db, "notifications")), {
+    recipientRole: "staff",
+    recipientUid: input.staff.uid,
+    projectId: input.project.id,
+    projectTitle: input.project.title,
+    title: "New PCB Project Assigned",
+    body: `${input.adminName} assigned "${input.project.title}" to you.`,
+    type: "assigned",
+    read: false,
+    createdAt: now,
+  });
+
+  batch.set(doc(collection(fb.db, "notifications")), {
+    recipientRole: "client",
+    recipientUid: input.project.clientId,
+    projectId: input.project.id,
+    projectTitle: input.project.title,
+    title: "Engineer Assigned to Your PCB",
+    body: `${input.staff.name} has been assigned to "${input.project.title}".`,
+    type: "assigned",
+    read: false,
+    createdAt: now,
+  });
+
+  await batch.commit();
+
+  void triggerEmailNotification({
+    event: "assigned",
+    projectTitle: input.project.title,
+    recipientEmail: input.project.clientEmail,
+    actorName: input.staff.name,
+    details: historyEntry.note,
+  });
+}
+
+export async function updateProjectStage(input: {
+  project: PcbProject;
+  stage: PcbStage;
+  note: string;
+  actor: AppUser;
+}): Promise<void> {
+  const now = Date.now();
+  const entry = {
+    stage: input.stage,
+    note: input.note.trim() || `Moved project to ${input.stage}.`,
+    updatedBy: input.actor.name,
+    updatedAt: now,
+  };
+
+  const fb = getFirebaseServices();
+  if (!fb) {
+    const clientNotif: AppNotification = {
+      id: makeId("notif"),
+      recipientRole: "client",
+      recipientUid: input.project.clientId,
+      projectId: input.project.id,
+      projectTitle: input.project.title,
+      title: `Stage Updated: ${input.stage}`,
+      body: `${input.actor.name}: ${entry.note}`,
+      type: "stage_update",
+      read: false,
+      createdAt: now,
+    };
+    writeDemoDb((db) => ({
+      ...db,
+      projects: db.projects.map((p) =>
+        p.id === input.project.id
+          ? {
+              ...p,
+              stage: input.stage,
+              stageHistory: [...p.stageHistory, entry],
+              updatedAt: now,
+            }
+          : p
+      ),
+      notifications: [clientNotif, ...db.notifications],
+    }));
+    void triggerEmailNotification({
+      event: "stage_update",
+      projectTitle: input.project.title,
+      recipientEmail: input.project.clientEmail,
+      actorName: input.actor.name,
+      details: `${input.stage} — ${entry.note}`,
+    });
+    return;
+  }
+
+  const batch = writeBatch(fb.db);
+  batch.update(doc(fb.db, "projects", input.project.id), {
+    stage: input.stage,
+    stageHistory: [...input.project.stageHistory, entry],
+    updatedAt: now,
+  });
+  batch.set(doc(collection(fb.db, "notifications")), {
+    recipientRole: "client",
+    recipientUid: input.project.clientId,
+    projectId: input.project.id,
+    projectTitle: input.project.title,
+    title: `Stage Updated: ${input.stage}`,
+    body: `${input.actor.name}: ${entry.note}`,
+    type: "stage_update",
+    read: false,
+    createdAt: now,
+  });
+  await batch.commit();
+
+  void triggerEmailNotification({
+    event: "stage_update",
+    projectTitle: input.project.title,
+    recipientEmail: input.project.clientEmail,
+    actorName: input.actor.name,
+    details: `${input.stage} — ${entry.note}`,
+  });
+}
+
+export async function uploadProjectImage(input: {
+  project: PcbProject;
+  file: File;
+  caption: string;
+  stage: PcbStage;
+  uploader: AppUser;
+}): Promise<void> {
+  const now = Date.now();
+  const fb = getFirebaseServices();
+
+  if (!fb) {
+    const dataUrl = await fileToDataUrl(input.file);
+    const img: ProjectImage = {
+      id: makeId("img"),
+      projectId: input.project.id,
+      url: dataUrl,
+      caption: input.caption.trim() || input.file.name,
+      stage: input.stage,
+      uploadedByUid: input.uploader.uid,
+      uploadedByName: input.uploader.name,
+      createdAt: now,
+    };
+    const clientNotif: AppNotification = {
+      id: makeId("notif"),
+      recipientRole: "client",
+      recipientUid: input.project.clientId,
+      projectId: input.project.id,
+      projectTitle: input.project.title,
+      title: "New PCB Progress Image",
+      body: `${input.uploader.name} uploaded "${img.caption}" (${input.stage}).`,
+      type: "new_image",
+      read: false,
+      createdAt: now,
+    };
+
+    writeDemoDb((db) => ({
+      ...db,
+      images: [img, ...db.images],
+      projects: db.projects.map((p) =>
+        p.id === input.project.id ? { ...p, updatedAt: now } : p
+      ),
+      notifications: [clientNotif, ...db.notifications],
+    }));
+    return;
+  }
+
+  let url: string;
+  if (useFirebaseStorage) {
+    const storageRef = ref(
+      fb.storage,
+      `projects/${input.project.id}/images/${now}-${input.file.name}`
+    );
+    await uploadBytes(storageRef, input.file);
+    url = await getDownloadURL(storageRef);
+  } else {
+    url = await compressImageToDataUrl(input.file);
+  }
+
+  const imgData: Omit<ProjectImage, "id"> = {
+    projectId: input.project.id,
+    url,
+    caption: input.caption.trim() || input.file.name,
+    stage: input.stage,
+    uploadedByUid: input.uploader.uid,
+    uploadedByName: input.uploader.name,
+    createdAt: now,
+  };
+
+  await addDoc(collection(fb.db, "projects", input.project.id, "images"), imgData);
+  await updateDoc(doc(fb.db, "projects", input.project.id), { updatedAt: now });
+  await addDoc(collection(fb.db, "notifications"), {
+    recipientRole: "client",
+    recipientUid: input.project.clientId,
+    projectId: input.project.id,
+    projectTitle: input.project.title,
+    title: "New PCB Progress Image",
+    body: `${input.uploader.name} uploaded "${imgData.caption}" (${input.stage}).`,
+    type: "new_image",
+    read: false,
+    createdAt: now,
+  });
+}
+
+export async function sendProjectMessage(input: {
+  project: PcbProject;
+  sender: AppUser;
+  text: string;
+  imageFile?: File | null;
+  replyTo?: ReplyPreview | null;
+}): Promise<void> {
+  const text = input.text.trim();
+  if (!text && !input.imageFile) return;
+  const now = Date.now();
+  const fb = getFirebaseServices();
+
+  let imageUrl: string | undefined;
+  if (input.imageFile) {
+    if (fb && useFirebaseStorage) {
+      const storageRef = ref(
+        fb.storage,
+        `projects/${input.project.id}/chat/${now}-${input.imageFile.name}`
+      );
+      await uploadBytes(storageRef, input.imageFile);
+      imageUrl = await getDownloadURL(storageRef);
+    } else {
+      imageUrl = await compressImageToDataUrl(input.imageFile);
+    }
+  }
+
+  const previewBody = text || "📷 Shared an image";
+
+  if (!fb) {
+    const msg: ProjectMessage = {
+      id: makeId("msg"),
+      projectId: input.project.id,
+      senderUid: input.sender.uid,
+      senderName: input.sender.name,
+      senderRole: input.sender.role,
+      text,
+      ...(imageUrl ? { imageUrl } : {}),
+      ...(input.replyTo ? { replyTo: input.replyTo } : {}),
+      createdAt: now,
+    };
+
+    const targetUid =
+      input.sender.role === "client"
+        ? input.project.assignedStaffId
+        : input.project.clientId;
+    const targetRole: UserRole =
+      input.sender.role === "client" ? "staff" : "client";
+
+    const notif: AppNotification | null = targetUid
+      ? {
+          id: makeId("notif"),
+          recipientRole: targetRole,
+          recipientUid: targetUid,
+          projectId: input.project.id,
+          projectTitle: input.project.title,
+          title: `Message from ${input.sender.name}`,
+          body: previewBody.slice(0, 110),
+          type: "new_message",
+          read: false,
+          createdAt: now,
+        }
+      : null;
+
+    writeDemoDb((db) => ({
+      ...db,
+      messages: [...db.messages, msg],
+      notifications: notif ? [notif, ...db.notifications] : db.notifications,
+    }));
+    return;
+  }
+
+  await addDoc(collection(fb.db, "projects", input.project.id, "messages"), {
+    projectId: input.project.id,
+    senderUid: input.sender.uid,
+    senderName: input.sender.name,
+    senderRole: input.sender.role,
+    text,
+    ...(imageUrl ? { imageUrl } : {}),
+    ...(input.replyTo ? { replyTo: input.replyTo } : {}),
+    createdAt: now,
+    serverTs: serverTimestamp(),
+  });
+
+  const targetUid =
+    input.sender.role === "client"
+      ? input.project.assignedStaffId
+      : input.project.clientId;
+  const targetRole: UserRole =
+    input.sender.role === "client" ? "staff" : "client";
+
+  if (targetUid) {
+    await addDoc(collection(fb.db, "notifications"), {
+      recipientRole: targetRole,
+      recipientUid: targetUid,
+      projectId: input.project.id,
+      projectTitle: input.project.title,
+      title: `Message from ${input.sender.name}`,
+      body: previewBody.slice(0, 110),
+      type: "new_message" as NotificationType,
+      read: false,
+      createdAt: now,
+    });
+  }
+}
+
+export async function updateImageAnnotations(input: {
+  projectId: string;
+  imageId: string;
+  annotations: ImageAnnotation[];
+}): Promise<void> {
+  const fb = getFirebaseServices();
+  if (!fb) {
+    writeDemoDb((db) => ({
+      ...db,
+      images: db.images.map((img) =>
+        img.id === input.imageId
+          ? { ...img, annotations: input.annotations }
+          : img
+      ),
+    }));
+    return;
+  }
+
+  await updateDoc(
+    doc(fb.db, "projects", input.projectId, "images", input.imageId),
+    { annotations: input.annotations }
+  );
+}
+
+export async function updateProjectQuote(input: {
+  project: PcbProject;
+  quotedAmount: number;
+  currency: string;
+  estimatedDays: number;
+  adminName: string;
+}): Promise<void> {
+  const now = Date.now();
+  const fb = getFirebaseServices();
+  const note = `Quote set: ${input.currency} ${input.quotedAmount.toLocaleString()} • ETA ${input.estimatedDays} day(s)`;
+  const nextHistory = [
+    ...input.project.stageHistory,
+    {
+      stage: input.project.stage,
+      note,
+      updatedBy: input.adminName,
+      updatedAt: now,
+    },
+  ];
+
+  if (!fb) {
+    writeDemoDb((db) => ({
+      ...db,
+      projects: db.projects.map((p) =>
+        p.id === input.project.id
+          ? {
+              ...p,
+              quotedAmount: input.quotedAmount,
+              currency: input.currency,
+              estimatedDays: input.estimatedDays,
+              stageHistory: nextHistory,
+              updatedAt: now,
+            }
+          : p
+      ),
+    }));
+    return;
+  }
+
+  await updateDoc(doc(fb.db, "projects", input.project.id), {
+    quotedAmount: input.quotedAmount,
+    currency: input.currency,
+    estimatedDays: input.estimatedDays,
+    stageHistory: nextHistory,
+    updatedAt: now,
+  });
+}
+
+export async function deleteProjectImage(input: {
+  projectId: string;
+  imageId: string;
+}): Promise<void> {
+  const fb = getFirebaseServices();
+  if (!fb) {
+    writeDemoDb((db) => ({
+      ...db,
+      images: db.images.filter((i) => i.id !== input.imageId),
+    }));
+    return;
+  }
+
+  await deleteDoc(doc(fb.db, "projects", input.projectId, "images", input.imageId));
+}
+
+export function addDemoStaffMember(input: {
+  name: string;
+  email: string;
+  specialty: string;
+}): AppUser {
+  const newStaff: AppUser = {
+    uid: makeId("demo-staff"),
+    name: input.name.trim(),
+    email: input.email.trim(),
+    role: "staff",
+    specialty: input.specialty.trim() || "PCB Design & Assembly",
+    mustChangePassword: true,
+    avatarColor: "#0284c7",
+    createdAt: Date.now(),
+  };
+  writeDemoDb((db) => ({
+    ...db,
+    users: [...db.users, newStaff],
+  }));
+  return newStaff;
+}
+
+export async function createStaffAccountByAdmin(input: {
+  name: string;
+  email: string;
+  specialty: string;
+  tempPassword: string;
+  sendSetupEmail: boolean;
+}): Promise<{
+  uid: string;
+  email: string;
+  tempPassword: string;
+  setupEmailSent: boolean;
+}> {
+  const cleanName = input.name.trim();
+  const cleanEmail = input.email.trim();
+  const cleanSpecialty = input.specialty.trim() || "PCB Design & Assembly";
+
+  const fb = getFirebaseServices();
+  if (!fb) {
+    const created = addDemoStaffMember({
+      name: cleanName,
+      email: cleanEmail,
+      specialty: cleanSpecialty,
+    });
+    return {
+      uid: created.uid,
+      email: created.email,
+      tempPassword: input.tempPassword,
+      setupEmailSent: false,
+    };
+  }
+
+  // Secondary Firebase app lets Admin create a new Auth account without signing out
+  const secondaryApp = initializeApp(
+    getFirebaseConfigObject(),
+    `staff-creator-${Date.now()}`
+  );
+  const secondaryAuth = getAuth(secondaryApp);
+  let setupEmailSent = false;
+
+  try {
+    const cred = await createUserWithEmailAndPassword(
+      secondaryAuth,
+      cleanEmail,
+      input.tempPassword
+    );
+    await updateProfile(cred.user, { displayName: cleanName });
+
+    if (input.sendSetupEmail) {
+      try {
+        await sendPasswordResetEmail(secondaryAuth, cleanEmail);
+        setupEmailSent = true;
+      } catch {
+        setupEmailSent = false;
+      }
+    }
+
+    const staffProfile: AppUser = {
+      uid: cred.user.uid,
+      name: cleanName,
+      email: cleanEmail,
+      role: "staff",
+      specialty: cleanSpecialty,
+      mustChangePassword: true,
+      avatarColor: "#2563eb",
+      createdAt: Date.now(),
+    };
+
+    // Write using primary Admin Firestore session so Admin role rules authorize role: 'staff'
+    await setDoc(doc(fb.db, "users", cred.user.uid), staffProfile);
+
+    await firebaseSignOut(secondaryAuth);
+    return {
+      uid: cred.user.uid,
+      email: cleanEmail,
+      tempPassword: input.tempPassword,
+      setupEmailSent,
+    };
+  } finally {
+    await deleteApp(secondaryApp);
+  }
+}
+
+export async function sendStaffPasswordSetupEmail(email: string): Promise<void> {
+  const fb = getFirebaseServices();
+  if (!fb) {
+    throw new Error("Password setup email links require live Firebase Auth.");
+  }
+  await sendPasswordResetEmail(fb.auth, email.trim());
+}
+
+export async function markNotificationRead(notifId: string): Promise<void> {
+  const fb = getFirebaseServices();
+  if (!fb) {
+    writeDemoDb((db) => ({
+      ...db,
+      notifications: db.notifications.map((n) =>
+        n.id === notifId ? { ...n, read: true } : n
+      ),
+    }));
+    return;
+  }
+
+  await updateDoc(doc(fb.db, "notifications", notifId), { read: true });
+}
+
+export async function markAllNotificationsRead(
+  notifications: AppNotification[]
+): Promise<void> {
+  const unread = notifications.filter((n) => !n.read);
+  if (unread.length === 0) return;
+
+  const fb = getFirebaseServices();
+  if (!fb) {
+    const unreadIds = new Set(unread.map((n) => n.id));
+    writeDemoDb((db) => ({
+      ...db,
+      notifications: db.notifications.map((n) =>
+        unreadIds.has(n.id) ? { ...n, read: true } : n
+      ),
+    }));
+    return;
+  }
+
+  const batch = writeBatch(fb.db);
+  for (const item of unread) {
+    batch.update(doc(fb.db, "notifications", item.id), { read: true });
+  }
+  await batch.commit();
+}
+
+export async function markProjectNotificationsRead(
+  notifications: AppNotification[],
+  projectId: string,
+  type?: NotificationType
+): Promise<void> {
+  const matching = notifications.filter(
+    (n) => !n.read && n.projectId === projectId && (!type || n.type === type)
+  );
+  if (matching.length === 0) return;
+  await markAllNotificationsRead(matching);
+}
+
+export async function updateUserRole(input: {
+  uid: string;
+  role: UserRole;
+  specialty?: string;
+}): Promise<void> {
+  const fb = getFirebaseServices();
+  if (!fb) {
+    writeDemoDb((db) => ({
+      ...db,
+      users: db.users.map((u) =>
+        u.uid === input.uid
+          ? { ...u, role: input.role, specialty: input.specialty ?? u.specialty }
+          : u
+      ),
+    }));
+    return;
+  }
+
+  await updateDoc(doc(fb.db, "users", input.uid), {
+    role: input.role,
+    ...(input.specialty !== undefined ? { specialty: input.specialty } : {}),
+  });
+}
+
+export function subscribeProjectMeetings(
+  projectId: string | null,
+  cb: (meetings: ProjectMeeting[]) => void
+): Unsubscribe {
+  if (!projectId) {
+    cb([]);
+    return () => {};
+  }
+
+  const fb = getFirebaseServices();
+  if (!fb) {
+    const emit = () => {
+      const list = (readDemoDb().meetings || []).filter(
+        (m) => m.projectId === projectId
+      );
+      cb([...list].sort((a, b) => a.scheduledFor - b.scheduledFor));
+    };
+    emit();
+    return subscribeDemoDb(emit);
+  }
+
+  const q = query(
+    collection(fb.db, "projects", projectId, "meetings"),
+    orderBy("scheduledFor", "asc")
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      cb(snap.docs.map((d) => ({ ...(d.data() as ProjectMeeting), id: d.id })));
+    },
+    (err) => logSnapshotError("meetings", err)
+  );
+}
+
+export async function scheduleProjectMeeting(input: {
+  project: PcbProject;
+  creator: AppUser;
+  title: string;
+  meetingType: CallType;
+  scheduledFor: number;
+  durationMinutes: number;
+  agenda: string;
+}): Promise<string> {
+  const now = Date.now();
+  const fb = getFirebaseServices();
+
+  const recipientUid =
+    input.creator.role === "client"
+      ? input.project.assignedStaffId
+      : input.project.clientId;
+  const recipientRole: UserRole =
+    input.creator.role === "client" ? "staff" : "client";
+
+  if (!fb) {
+    const id = makeId("meet");
+    const meeting: ProjectMeeting = {
+      id,
+      projectId: input.project.id,
+      projectTitle: input.project.title,
+      title: input.title,
+      meetingType: input.meetingType,
+      scheduledFor: input.scheduledFor,
+      durationMinutes: input.durationMinutes,
+      agenda: input.agenda,
+      status: "scheduled",
+      createdByUid: input.creator.uid,
+      createdByName: input.creator.name,
+      createdByRole: input.creator.role,
+      createdAt: now,
+    };
+
+    const notif: AppNotification | null = recipientUid
+      ? {
+          id: makeId("notif"),
+          recipientRole,
+          recipientUid,
+          projectId: input.project.id,
+          projectTitle: input.project.title,
+          title: `Meeting Scheduled: ${input.title}`,
+          body: `${input.creator.name} scheduled a ${
+            input.meetingType === "video" ? "video" : "voice"
+          } call for ${new Date(input.scheduledFor).toLocaleString()}.`,
+          type: "new_meeting",
+          read: false,
+          createdAt: now,
+        }
+      : null;
+
+    writeDemoDb((db) => ({
+      ...db,
+      meetings: [...(db.meetings || []), meeting],
+      notifications: notif ? [notif, ...db.notifications] : db.notifications,
+    }));
+
+    void triggerEmailNotification({
+      event: "new_meeting",
+      projectTitle: input.project.title,
+      recipientEmail:
+        input.creator.role === "client" ? undefined : input.project.clientEmail,
+      actorName: input.creator.name,
+      details: `${input.title} on ${new Date(input.scheduledFor).toLocaleString()} (${input.durationMinutes} min)`,
+    });
+    return id;
+  }
+
+  const meetingRef = await addDoc(
+    collection(fb.db, "projects", input.project.id, "meetings"),
+    {
+      projectId: input.project.id,
+      projectTitle: input.project.title,
+      title: input.title,
+      meetingType: input.meetingType,
+      scheduledFor: input.scheduledFor,
+      durationMinutes: input.durationMinutes,
+      agenda: input.agenda,
+      status: "scheduled" as MeetingStatus,
+      createdByUid: input.creator.uid,
+      createdByName: input.creator.name,
+      createdByRole: input.creator.role,
+      createdAt: now,
+    }
+  );
+
+  if (recipientUid) {
+    await addDoc(collection(fb.db, "notifications"), {
+      recipientRole,
+      recipientUid,
+      projectId: input.project.id,
+      projectTitle: input.project.title,
+      title: `Meeting Scheduled: ${input.title}`,
+      body: `${input.creator.name} scheduled a ${
+        input.meetingType === "video" ? "video" : "voice"
+      } call for ${new Date(input.scheduledFor).toLocaleString()}.`,
+      type: "new_meeting" as NotificationType,
+      read: false,
+      createdAt: now,
+    });
+  }
+
+  void triggerEmailNotification({
+    event: "new_meeting",
+    projectTitle: input.project.title,
+    recipientEmail:
+      input.creator.role === "client" ? undefined : input.project.clientEmail,
+    actorName: input.creator.name,
+    details: `${input.title} on ${new Date(input.scheduledFor).toLocaleString()} (${input.durationMinutes} min)`,
+  });
+
+  return meetingRef.id;
+}
+
+export async function updateMeetingStatus(input: {
+  projectId: string;
+  meetingId: string;
+  status: MeetingStatus;
+}): Promise<void> {
+  const fb = getFirebaseServices();
+  if (!fb) {
+    writeDemoDb((db) => ({
+      ...db,
+      meetings: (db.meetings || []).map((m) =>
+        m.id === input.meetingId ? { ...m, status: input.status } : m
+      ),
+    }));
+    return;
+  }
+
+  await updateDoc(
+    doc(fb.db, "projects", input.projectId, "meetings", input.meetingId),
+    { status: input.status }
+  );
+}
+
+export async function updateUserAvailability(
+  uid: string,
+  availability: UserAvailability
+): Promise<void> {
+  const fb = getFirebaseServices();
+  if (!fb) {
+    writeDemoDb((db) => ({
+      ...db,
+      users: db.users.map((u) =>
+        u.uid === uid ? { ...u, availability } : u
+      ),
+    }));
+    return;
+  }
+
+  await updateDoc(doc(fb.db, "users", uid), {
+    availability,
+    updatedAt: Date.now(),
+  });
+}
+
+export const DEFAULT_DFM_CHECKLIST: DfmChecklistItem[] = [
+  { id: "dfm-trace", label: "Trace width & spacing (DRC) verified", checked: false },
+  { id: "dfm-drill", label: "Drill sizes & annular ring clearance checked", checked: false },
+  { id: "dfm-mask", label: "Solder mask & silkscreen legibility reviewed", checked: false },
+  { id: "dfm-bom", label: "BOM & component footprints matched", checked: false },
+  { id: "dfm-gerber", label: "Gerber X2 & Pick-and-Place files validated", checked: false },
+];
+
+export async function updateQuoteStatus(input: {
+  project: PcbProject;
+  quoteStatus: QuoteStatus;
+  quoteNote?: string;
+  actorName: string;
+}): Promise<void> {
+  const now = Date.now();
+  const fb = getFirebaseServices();
+  if (!fb) {
+    writeDemoDb((db) => ({
+      ...db,
+      projects: db.projects.map((p) =>
+        p.id === input.project.id
+          ? {
+              ...p,
+              quoteStatus: input.quoteStatus,
+              quoteNote: input.quoteNote ?? p.quoteNote,
+              updatedAt: now,
+            }
+          : p
+      ),
+    }));
+    return;
+  }
+
+  await updateDoc(doc(fb.db, "projects", input.project.id), {
+    quoteStatus: input.quoteStatus,
+    ...(input.quoteNote !== undefined ? { quoteNote: input.quoteNote } : {}),
+    updatedAt: now,
+  });
+
+  await addDoc(collection(fb.db, "notifications"), {
+    recipientRole: "admin" as UserRole,
+    recipientUid: null,
+    projectId: input.project.id,
+    projectTitle: input.project.title,
+    title:
+      input.quoteStatus === "accepted"
+        ? `Quote Accepted: ${input.project.title}`
+        : `Quote Revision Requested: ${input.project.title}`,
+    body: `${input.actorName} marked the quote as ${input.quoteStatus.replace("_", " ")}.`,
+    type: "stage_update" as NotificationType,
+    read: false,
+    createdAt: now,
+  });
+}
+
+export async function updateDfmChecklist(input: {
+  projectId: string;
+  checklist: DfmChecklistItem[];
+}): Promise<void> {
+  const now = Date.now();
+  const fb = getFirebaseServices();
+  if (!fb) {
+    writeDemoDb((db) => ({
+      ...db,
+      projects: db.projects.map((p) =>
+        p.id === input.projectId
+          ? { ...p, dfmChecklist: input.checklist, updatedAt: now }
+          : p
+      ),
+    }));
+    return;
+  }
+
+  await updateDoc(doc(fb.db, "projects", input.projectId), {
+    dfmChecklist: input.checklist,
+    updatedAt: now,
+  });
+}
+
+export async function updateShippingInfo(input: {
+  project: PcbProject;
+  shippingInfo: ShippingInfo;
+}): Promise<void> {
+  const now = Date.now();
+  const fb = getFirebaseServices();
+  if (!fb) {
+    writeDemoDb((db) => ({
+      ...db,
+      projects: db.projects.map((p) =>
+        p.id === input.project.id
+          ? { ...p, shippingInfo: input.shippingInfo, updatedAt: now }
+          : p
+      ),
+    }));
+    return;
+  }
+
+  await updateDoc(doc(fb.db, "projects", input.project.id), {
+    shippingInfo: input.shippingInfo,
+    updatedAt: now,
+  });
+
+  await addDoc(collection(fb.db, "notifications"), {
+    recipientRole: "client" as UserRole,
+    recipientUid: input.project.clientId,
+    projectId: input.project.id,
+    projectTitle: input.project.title,
+    title: `Shipment Updated: ${input.project.title}`,
+    body: `${input.shippingInfo.courier} (${input.shippingInfo.trackingNumber}) — ${input.shippingInfo.status}.`,
+    type: "stage_update" as NotificationType,
+    read: false,
+    createdAt: now,
+  });
+}
+
+export async function deleteUserAccountByAdmin(uid: string): Promise<void> {
+  const fb = getFirebaseServices();
+  if (!fb) {
+    writeDemoDb((db) => ({
+      ...db,
+      users: db.users.filter((u) => u.uid !== uid),
+    }));
+    return;
+  }
+
+  await deleteDoc(doc(fb.db, "users", uid));
+}
+
+export async function deleteProjectByAdmin(projectId: string): Promise<void> {
+  const fb = getFirebaseServices();
+  if (!fb) {
+    writeDemoDb((db) => ({
+      ...db,
+      projects: db.projects.filter((p) => p.id !== projectId),
+    }));
+    return;
+  }
+
+  await deleteDoc(doc(fb.db, "projects", projectId));
+}
+
+export function isLiveFirebaseMode(): boolean {
+  return isFirebaseConfigured();
+}
+
