@@ -3,7 +3,7 @@
 import React, { useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, CircuitBoard, LogIn } from "lucide-react";
+import { ArrowRight, CircuitBoard, Download, LogIn } from "lucide-react";
 import { AppNavbar } from "@/components/AppNavbar";
 import { CallModal } from "@/components/CallModal";
 import { DemoBanner } from "@/components/DemoBanner";
@@ -61,6 +61,14 @@ export default function HomePage() {
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             )}
+            <a
+              href={`${process.env.NEXT_PUBLIC_BASE_PATH || ""}/downloads/aronlabz-pcb.apk`}
+              download="aronlabz-pcb.apk"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[var(--border-col)] bg-[var(--card)] px-4 text-sm font-medium text-[var(--fg)] transition hover:bg-[var(--card-muted)]"
+            >
+              <Download className="h-4 w-4 text-emerald-500" aria-hidden="true" />
+              Download Android App (.apk)
+            </a>
             <span className="text-xs text-[var(--fg-muted)]">
               Automatically opens your Client, Staff, or Admin dashboard.
             </span>

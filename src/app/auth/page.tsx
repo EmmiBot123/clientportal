@@ -2,7 +2,7 @@
 
 import React, { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, Eye, EyeOff, LogIn, ShieldCheck } from "lucide-react";
+import { AlertCircle, Download, Eye, EyeOff, LogIn, ShieldCheck } from "lucide-react";
 import { AppNavbar } from "@/components/AppNavbar";
 import { DemoBanner } from "@/components/DemoBanner";
 import { useAuth } from "@/context/AuthContext";
@@ -266,6 +266,15 @@ export default function AuthPage() {
           >
             Continue with Google
           </button>
+
+          <a
+            href={`${process.env.NEXT_PUBLIC_BASE_PATH || ""}/downloads/aronlabz-pcb.apk`}
+            download="aronlabz-pcb.apk"
+            className="mt-3 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-5 text-xs font-semibold text-emerald-600 transition hover:bg-emerald-500/20 dark:text-emerald-400"
+          >
+            <Download className="h-4 w-4" aria-hidden="true" />
+            Download Android App (.apk)
+          </a>
         </section>
 
         {isDemoMode ? (

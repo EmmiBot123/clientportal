@@ -9,6 +9,7 @@ import {
   CheckCheck,
   CircuitBoard,
   Cpu,
+  Download,
   LogIn,
   LogOut,
   Menu,
@@ -214,6 +215,16 @@ export function AppNavbar() {
               ))}
             </div>
           ) : null}
+
+          <a
+            href={`${process.env.NEXT_PUBLIC_BASE_PATH || ""}/downloads/aronlabz-pcb.apk`}
+            download="aronlabz-pcb.apk"
+            title="Download Android App (.apk)"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--border-col)] bg-[var(--card)] px-3 text-xs font-semibold transition hover:bg-[var(--card-muted)]"
+          >
+            <Download className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
+            <span className="hidden sm:inline">Android APK</span>
+          </a>
 
           {user ? (
             <div className="relative">
