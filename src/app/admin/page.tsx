@@ -40,6 +40,7 @@ import { useAuth } from "@/context/AuthContext";
 import { getDashboardRoute } from "@/lib/role-routing";
 import {
   assignStaffToProject,
+  backfillLegacyMessageChannels,
   createProjectByAdmin,
   createUserAccountByAdmin,
   deleteProjectByAdmin,
@@ -181,7 +182,12 @@ export default function AdminDashboardPage() {
   useEffect(() => {
     const id = inspectProject?.id || null;
     const unsubImg = subscribeProjectImages(id, setInspectImages);
-    const unsubMsg = subscribeProjectMessages(id, setInspectMessages);
+    const unsubMsg = subscribeProjectMessages(id, (msgs) => {
+      setInspectMessages(msgs);
+      if (id && msgs.some((m) => !m.channel)) {
+        void backfillLegacyMessageChannels(id, msgs);
+      }
+    });
     const unsubMeet = subscribeProjectMeetings(id, setInspectMeetings);
     const unsubCalls = subscribeProjectCalls(id, user, setInspectCalls);
     const unsubGroupCalls = subscribeProjectGroupCalls(id, user, setInspectGroupCalls);

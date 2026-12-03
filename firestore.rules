@@ -879,7 +879,12 @@ service cloud.firestore {
             (request.resource.data.channel == 'staff_admin' && (projectData(projectId).assignedStaffId == request.auth.uid || isAdmin()))
           );
 
-        allow update, delete: if false;
+        allow update: if isAdmin() &&
+          !('channel' in resource.data) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['channel']) &&
+          request.resource.data.channel in ['staff_client', 'group'];
+
+        allow delete: if false;
       }
 
       // Scheduled project meetings / calls

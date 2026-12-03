@@ -291,6 +291,58 @@ export function subscribeProjectMessages(
     return subscribeDemoDb(emit);
   }
 
+  if (channel === "group") {
+    let activeUnsub: Unsubscribe = () => {};
+    let disposed = false;
+
+    const startFiltered = () => {
+      if (disposed) return;
+      const fq = query(
+        collection(fb.db, "projects", projectId, "messages"),
+        where("channel", "==", "group")
+      );
+      activeUnsub = onSnapshot(
+        fq,
+        (snap) => {
+          const list = snap.docs.map((d) => ({
+            ...(d.data() as ProjectMessage),
+            id: d.id,
+          }));
+          list.sort((a, b) => a.createdAt - b.createdAt);
+          cb(list);
+        },
+        (err) => logSnapshotError("messages-group", err)
+      );
+    };
+
+    const allQ = query(
+      collection(fb.db, "projects", projectId, "messages"),
+      orderBy("createdAt", "asc")
+    );
+    activeUnsub = onSnapshot(
+      allQ,
+      (snap) => {
+        const list = snap.docs
+          .map((d) => ({
+            ...(d.data() as ProjectMessage),
+            id: d.id,
+          }))
+          .filter((m) => (m.channel || "group") === "group");
+        list.sort((a, b) => a.createdAt - b.createdAt);
+        cb(list);
+      },
+      () => {
+        activeUnsub();
+        startFiltered();
+      }
+    );
+
+    return () => {
+      disposed = true;
+      activeUnsub();
+    };
+  }
+
   const q = channel
     ? query(
         collection(fb.db, "projects", projectId, "messages"),
@@ -312,6 +364,24 @@ export function subscribeProjectMessages(
     },
     (err) => logSnapshotError("messages", err)
   );
+}
+
+export async function backfillLegacyMessageChannels(
+  projectId: string,
+  messages: ProjectMessage[]
+): Promise<void> {
+  const fb = getFirebaseServices();
+  if (!fb) return;
+  const legacy = messages.filter((m) => !m.channel);
+  for (const m of legacy) {
+    try {
+      await updateDoc(doc(fb.db, "projects", projectId, "messages", m.id), {
+        channel: "group",
+      });
+    } catch {
+      // Ignore if already updated or rules not yet deployed
+    }
+  }
 }
 
 export function subscribeNotifications(
