@@ -146,6 +146,111 @@ async function compressImageToDataUrl(
 const useFirebaseStorage =
   process.env.NEXT_PUBLIC_ENABLE_FIREBASE_STORAGE === "true";
 
+async function prepareAttachmentPayload(
+  projectId: string,
+  file: File,
+  now: number
+): Promise<ProjectAttachment> {
+  const fb = getFirebaseServices();
+  if (fb && useFirebaseStorage) {
+    try {
+      const storageRef = ref(
+        fb.storage,
+        `projects/${projectId}/attachments/${now}-${file.name}`
+      );
+      await uploadBytes(storageRef, file);
+      const url = await getDownloadURL(storageRef);
+      return { name: file.name, url };
+    } catch {
+      // Fall back to inline data URL when Storage is unavailable
+    }
+  }
+
+  let candidateFile: Blob = file;
+  let candidateName = file.name;
+  if (candidateFile.size > 280 * 1024) {
+    try {
+      const zip = new JSZip();
+      if (file.name.toLowerCase().endsWith(".zip")) {
+        const loaded = await JSZip.loadAsync(await file.arrayBuffer());
+        for (const [entryName, entry] of Object.entries(loaded.files)) {
+          if (!entry.dir) {
+            zip.file(entryName, await entry.async("uint8array"));
+          }
+        }
+      } else {
+        zip.file(file.name, await file.arrayBuffer());
+        candidateName = `${file.name}.zip`;
+      }
+      const compressed = await zip.generateAsync({
+        type: "blob",
+        compression: "DEFLATE",
+        compressionOptions: { level: 9 },
+      });
+      if (compressed.size < candidateFile.size) {
+        candidateFile = compressed;
+      }
+    } catch {
+      // Keep original file if compression fails
+    }
+  }
+
+  if (candidateFile.size <= 280 * 1024) {
+    const dataUrl = await fileToDataUrl(candidateFile);
+    return { name: candidateName.slice(0, 280), url: dataUrl };
+  }
+
+  return {
+    name: `${file.name.slice(0, 240)} (>280KB — share during call)`,
+    url: "#",
+  };
+}
+
+export async function uploadProjectAttachment(input: {
+  project: PcbProject;
+  file: File;
+  uploader: AppUser;
+}): Promise<ProjectAttachment> {
+  const now = Date.now();
+  const fb = getFirebaseServices();
+  const attachment = await prepareAttachmentPayload(input.project.id, input.file, now);
+  const nextAttachments = [...(input.project.attachments || []), attachment].slice(0, 20);
+
+  if (!fb) {
+    writeDemoDb((db) => ({
+      ...db,
+      projects: db.projects.map((p) =>
+        p.id === input.project.id
+          ? { ...p, attachments: nextAttachments, updatedAt: now }
+          : p
+      ),
+    }));
+    return attachment;
+  }
+
+  await updateDoc(doc(fb.db, "projects", input.project.id), {
+    attachments: nextAttachments,
+    updatedAt: now,
+  });
+
+  await addDoc(collection(fb.db, "notifications"), {
+    recipientRole: input.uploader.role === "client" ? "staff" : "client",
+    recipientUid:
+      input.uploader.role === "client"
+        ? input.project.assignedStaffId
+        : input.project.clientId,
+    projectId: input.project.id,
+    projectTitle: input.project.title,
+    title: "New Gerber / Project File",
+    body: `${input.uploader.name} uploaded ${attachment.name}.`,
+    type: "new_image" as NotificationType,
+    read: false,
+    createdAt: now,
+  });
+
+  return attachment;
+}
+
 function logSnapshotError(scope: string, err: unknown) {
   if (!getFirebaseServices()?.auth.currentUser) return;
   console.warn(`[Aronlabz Firestore] ${scope} listener:`, err);
@@ -504,60 +609,7 @@ export async function createPcbRequest(input: {
   const projectRef = doc(collection(fb.db, "projects"));
   if (input.attachmentFiles?.length) {
     for (const file of input.attachmentFiles) {
-      let uploadedUrl: string | null = null;
-      if (useFirebaseStorage) {
-        try {
-          const storageRef = ref(
-            fb.storage,
-            `projects/${projectRef.id}/attachments/${now}-${file.name}`
-          );
-          await uploadBytes(storageRef, file);
-          uploadedUrl = await getDownloadURL(storageRef);
-        } catch {
-          uploadedUrl = null;
-        }
-      }
-      if (uploadedUrl) {
-        attachments.push({ name: file.name, url: uploadedUrl });
-      } else {
-        let candidateFile: Blob = file;
-        let candidateName = file.name;
-        if (candidateFile.size > 280 * 1024) {
-          try {
-            const zip = new JSZip();
-            if (file.name.toLowerCase().endsWith(".zip")) {
-              const loaded = await JSZip.loadAsync(await file.arrayBuffer());
-              for (const [entryName, entry] of Object.entries(loaded.files)) {
-                if (!entry.dir) {
-                  zip.file(entryName, await entry.async("uint8array"));
-                }
-              }
-            } else {
-              zip.file(file.name, await file.arrayBuffer());
-              candidateName = `${file.name}.zip`;
-            }
-            const compressed = await zip.generateAsync({
-              type: "blob",
-              compression: "DEFLATE",
-              compressionOptions: { level: 9 },
-            });
-            if (compressed.size < candidateFile.size) {
-              candidateFile = compressed;
-            }
-          } catch {
-            // Keep original file if compression fails
-          }
-        }
-        if (candidateFile.size <= 280 * 1024) {
-          const dataUrl = await fileToDataUrl(candidateFile);
-          attachments.push({ name: candidateName.slice(0, 280), url: dataUrl });
-        } else {
-          attachments.push({
-            name: `${file.name.slice(0, 240)} (>280KB — share during call)`,
-            url: "#",
-          });
-        }
-      }
+      attachments.push(await prepareAttachmentPayload(projectRef.id, file, now));
     }
   }
 

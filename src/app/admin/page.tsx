@@ -56,6 +56,7 @@ import {
   subscribeStaffUsers,
   updateProjectQuote,
   updateUserRole,
+  uploadProjectAttachment,
 } from "@/lib/pcb-service";
 import { subscribeProjectCalls, subscribeProjectGroupCalls } from "@/lib/webrtc";
 import {
@@ -1240,6 +1241,28 @@ export default function AdminDashboardPage() {
                   <div className="flex-1">
                     <p className="text-sm text-[var(--fg-muted)]">{inspectProject.description}</p>
                     <AttachmentList attachments={inspectProject.attachments} />
+                    <label className="mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-dashed border-[var(--border-col)] bg-[var(--card-muted)]/40 px-3 py-1.5 text-xs font-medium hover:border-emerald-500">
+                      <span>+ Upload Gerber ZIP / Project File</span>
+                      <input
+                        type="file"
+                        accept=".zip,.gbr,.gtl,.gbl,.gts,.gbs,.gto,.gbo,.gm1,.gko,.drl,.csv,.pdf,.txt"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = "";
+                          if (!file || !user) return;
+                          const added = await uploadProjectAttachment({
+                            project: inspectProject,
+                            file,
+                            uploader: user,
+                          });
+                          setInspectProject({
+                            ...inspectProject,
+                            attachments: [...(inspectProject.attachments || []), added],
+                          });
+                        }}
+                      />
+                    </label>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <button

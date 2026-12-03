@@ -804,7 +804,7 @@ service cloud.firestore {
                 'assignedStaffId', 'assignedStaffName', 'stage', 'customStages',
                 'stageHistory', 'updatedAt', 'quotedAmount', 'currency',
                 'estimatedDays', 'quoteStatus', 'quoteNote', 'dfmChecklist',
-                'shippingInfo'
+                'shippingInfo', 'attachments'
               ])
           ) ||
           (
@@ -814,14 +814,14 @@ service cloud.firestore {
             request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly([
                 'stage', 'customStages', 'stageHistory', 'dfmChecklist',
-                'shippingInfo', 'updatedAt'
+                'shippingInfo', 'attachments', 'updatedAt'
               ])
           ) ||
           (
             isClient() &&
             resource.data.clientId == request.auth.uid &&
             request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(['quoteStatus', 'quoteNote', 'updatedAt'])
+              .hasOnly(['quoteStatus', 'quoteNote', 'attachments', 'updatedAt'])
           )
         );
 

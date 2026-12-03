@@ -42,6 +42,7 @@ import {
   subscribeProjectsForUser,
   updateProjectStage,
   updateProjectStagesList,
+  uploadProjectAttachment,
   uploadProjectImage,
 } from "@/lib/pcb-service";
 import { subscribeProjectCalls, subscribeProjectGroupCalls } from "@/lib/webrtc";
@@ -88,6 +89,8 @@ export default function StaffWorkspacePage() {
   const [imageCaption, setImageCaption] = useState("");
   const [imageStage, setImageStage] = useState<PcbStage>("Schematic & PCB Layout");
   const [uploadingImg, setUploadingImg] = useState(false);
+  const [gerberFile, setGerberFile] = useState<File | null>(null);
+  const [uploadingGerber, setUploadingGerber] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
@@ -615,6 +618,59 @@ export default function StaffWorkspacePage() {
                     </button>
                   </form>
                 </div>
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!selectedProject || !user || !gerberFile) return;
+                    setUploadingGerber(true);
+                    setFeedback(null);
+                    setErrorBanner(null);
+                    try {
+                      const added = await uploadProjectAttachment({
+                        project: selectedProject,
+                        file: gerberFile,
+                        uploader: user,
+                      });
+                      setGerberFile(null);
+                      setFeedback(
+                        added.url === "#"
+                          ? `File "${added.name}" exceeded 280 KB even after ZIP compression.`
+                          : `Uploaded "${added.name}" — now viewable in Client, Staff & Admin.`
+                      );
+                    } catch (err) {
+                      setErrorBanner(
+                        err instanceof Error ? err.message : "Failed to upload Gerber file."
+                      );
+                    } finally {
+                      setUploadingGerber(false);
+                    }
+                  }}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-4"
+                >
+                  <div className="space-y-1">
+                    <h3 className="text-sm font-bold">Upload Gerber ZIP / BOM / Schematic</h3>
+                    <p className="text-xs text-[var(--fg-muted)]">
+                      Supports .zip, .gbr, .gtl, .gbl, .drl, .csv, .pdf (auto-compressed for Spark plan)
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="file"
+                      accept=".zip,.gbr,.gtl,.gbl,.gts,.gbs,.gto,.gbo,.gm1,.gko,.drl,.csv,.pdf,.txt"
+                      onChange={(e) => setGerberFile(e.target.files?.[0] || null)}
+                      className="max-w-xs rounded-xl border border-dashed border-[var(--border-col)] bg-[var(--card-muted)]/40 p-2 text-xs file:mr-2 file:rounded-lg file:border-0 file:bg-emerald-600 file:px-2.5 file:py-1 file:font-semibold file:text-white"
+                    />
+                    <button
+                      type="submit"
+                      disabled={uploadingGerber || !gerberFile}
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                    >
+                      <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                      {uploadingGerber ? "Uploading..." : "Upload File"}
+                    </button>
+                  </div>
+                </form>
 
                 <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
