@@ -318,7 +318,7 @@ service cloud.firestore {
         url == '#' ||
         (
           url is string &&
-          url.size() <= 400000 &&
+          url.size() <= 850000 &&
           !url.matches("^data:(text/html|application/xhtml\\+xml|image/svg\\+xml|text/javascript|application/javascript|application/x-javascript).*") &&
           url.matches("^data:([a-zA-Z0-9.+_-]+/[a-zA-Z0-9.+_-]+)?(;[a-zA-Z0-9._-]+=[a-zA-Z0-9._-]+)*;base64,[A-Za-z0-9+/=]*$")
         );

@@ -112,6 +112,16 @@ export function CallModal({
   const localVideoRef = useRef<HTMLVideoElement | null>(null);
   const remoteVideoRef = useRef<HTMLVideoElement | null>(null);
   const remoteAudioRef = useRef<HTMLAudioElement | null>(null);
+  const currentUserRef = useRef(currentUser);
+  const onClearOutgoingRef = useRef(onClearOutgoing);
+
+  useEffect(() => {
+    currentUserRef.current = currentUser;
+  }, [currentUser]);
+
+  useEffect(() => {
+    onClearOutgoingRef.current = onClearOutgoing;
+  }, [onClearOutgoing]);
 
   const stopRecording = useCallback(() => {
     const rec = recorderRef.current;
@@ -171,18 +181,36 @@ export function CallModal({
   // Attach streams to media elements whenever rendered
   const bindVideoRefs = useCallback(() => {
     if (localVideoRef.current) {
-      localVideoRef.current.srcObject =
+      const localSrc =
         isScreenSharing && screenStreamRef.current
           ? screenStreamRef.current
           : localStreamRef.current;
+      if (localVideoRef.current.srcObject !== localSrc) {
+        localVideoRef.current.srcObject = localSrc;
+      }
+      if (localSrc) {
+        void localVideoRef.current.play().catch(() => {});
+      }
     }
     if (remoteVideoRef.current && remoteStreamRef.current) {
-      remoteVideoRef.current.srcObject = remoteStreamRef.current;
+      if (remoteVideoRef.current.srcObject !== remoteStreamRef.current) {
+        remoteVideoRef.current.srcObject = remoteStreamRef.current;
+      }
+      void remoteVideoRef.current.play().catch(() => {});
     }
     if (remoteAudioRef.current && remoteStreamRef.current) {
-      remoteAudioRef.current.srcObject = remoteStreamRef.current;
+      if (remoteAudioRef.current.srcObject !== remoteStreamRef.current) {
+        remoteAudioRef.current.srcObject = remoteStreamRef.current;
+      }
+      remoteAudioRef.current.muted = false;
+      void remoteAudioRef.current.play().catch(() => {});
     }
   }, [isScreenSharing]);
+
+  const bindVideoRefsRef = useRef(bindVideoRefs);
+  useEffect(() => {
+    bindVideoRefsRef.current = bindVideoRefs;
+  }, [bindVideoRefs]);
 
   const createPeerConnection = useCallback(
     (callId: string, localSide: "caller" | "callee") => {
@@ -197,7 +225,7 @@ export function CallModal({
         if (!event.streams[0]) {
           remoteStream.addTrack(event.track);
         }
-        bindVideoRefs();
+        bindVideoRefsRef.current();
       };
 
       pc.onicecandidate = (event) => {
@@ -212,17 +240,21 @@ export function CallModal({
 
       pc.onconnectionstatechange = () => {
         setConnectionState(pc.connectionState);
+        if (pc.connectionState === "failed") {
+          pc.restartIce();
+        }
       };
 
       pcRef.current = pc;
       return pc;
     },
-    [bindVideoRefs]
+    []
   );
 
   // Start outgoing call when outgoingTarget changes
   useEffect(() => {
-    if (!outgoingTarget || !currentUser) return;
+    const activeUser = currentUserRef.current;
+    if (!outgoingTarget || !activeUser) return;
 
     let cancelled = false;
     const startOutgoing = async () => {
@@ -295,10 +327,15 @@ export function CallModal({
       pc.ontrack = (event) => {
         event.streams[0]?.getTracks().forEach((t) => remoteStream.addTrack(t));
         if (!event.streams[0]) remoteStream.addTrack(event.track);
-        bindVideoRefs();
+        bindVideoRefsRef.current();
       };
 
-      pc.onconnectionstatechange = () => setConnectionState(pc.connectionState);
+      pc.onconnectionstatechange = () => {
+        setConnectionState(pc.connectionState);
+        if (pc.connectionState === "failed") {
+          pc.restartIce();
+        }
+      };
 
       const bufferedLocalCandidates: RTCIceCandidate[] = [];
       let createdCallId: string | null = null;
@@ -325,7 +362,7 @@ export function CallModal({
 
         const callId = await createCallSession({
           project: outgoingTarget.project,
-          caller: currentUser,
+          caller: activeUser,
           calleeUid: outgoingTarget.calleeUid,
           calleeName: outgoingTarget.calleeName,
           callType: outgoingTarget.callType,
@@ -344,7 +381,7 @@ export function CallModal({
         isCallerRef.current = true;
         setActiveCallId(callId);
         setConnectionState("ringing");
-        bindVideoRefs();
+        bindVideoRefsRef.current();
       } catch (err) {
         setCallError(
           err instanceof Error
@@ -358,11 +395,12 @@ export function CallModal({
     return () => {
       cancelled = true;
     };
-  }, [outgoingTarget, currentUser, cleanupMediaAndPc, bindVideoRefs]);
+  }, [outgoingTarget, cleanupMediaAndPc]);
 
   // Subscribe to active call session + remote ICE candidates
   useEffect(() => {
-    if (!activeCallId || !currentUser) return;
+    const activeUser = currentUserRef.current;
+    if (!activeCallId || !activeUser) return;
 
     const unsubSession = subscribeCallSession(activeCallId, async (sess) => {
       setSession(sess);
@@ -372,14 +410,14 @@ export function CallModal({
         cleanupMediaAndPc();
         setActiveCallId(null);
         setSession(null);
-        onClearOutgoing();
+        onClearOutgoingRef.current();
         return;
       }
 
       const pc = pcRef.current;
       if (
         pc &&
-        sess.callerUid === currentUser.uid &&
+        sess.callerUid === activeUser.uid &&
         sess.answer &&
         !remoteAnswerAppliedRef.current
       ) {
@@ -390,6 +428,7 @@ export function CallModal({
         }
         pendingIceRef.current = [];
         setConnectionState("connected");
+        bindVideoRefsRef.current();
       }
     });
 
@@ -409,7 +448,7 @@ export function CallModal({
       unsubSession();
       unsubIce();
     };
-  }, [activeCallId, currentUser, cleanupMediaAndPc, onClearOutgoing]);
+  }, [activeCallId, cleanupMediaAndPc]);
 
   // Elapsed call timer while active
   useEffect(() => {
@@ -751,6 +790,12 @@ export function CallModal({
   };
 
   const modalOpen = Boolean(activeCallId || callError);
+  useEffect(() => {
+    if (!modalOpen) return;
+    const raf = window.requestAnimationFrame(() => bindVideoRefs());
+    return () => window.cancelAnimationFrame(raf);
+  }, [modalOpen, connectionState, session?.status, bindVideoRefs]);
+
   const currentUid = currentUser?.uid || null;
   const lastAvailRef = useRef<"available" | "in_call" | null>(null);
 
@@ -926,7 +971,7 @@ export function CallModal({
             </div>
           ) : null}
 
-          <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
+          <audio ref={remoteAudioRef} autoPlay playsInline className="sr-only" />
 
           {showVideoStage ? (
             <div className="relative grid grid-cols-1 gap-3 md:grid-cols-4">

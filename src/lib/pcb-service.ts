@@ -168,7 +168,7 @@ async function prepareAttachmentPayload(
 
   let candidateFile: Blob = file;
   let candidateName = file.name;
-  if (candidateFile.size > 280 * 1024) {
+  if (candidateFile.size > 600 * 1024) {
     try {
       const zip = new JSZip();
       if (file.name.toLowerCase().endsWith(".zip")) {
@@ -195,13 +195,13 @@ async function prepareAttachmentPayload(
     }
   }
 
-  if (candidateFile.size <= 280 * 1024) {
+  if (candidateFile.size <= 600 * 1024) {
     const dataUrl = await fileToDataUrl(candidateFile);
     return { name: candidateName.slice(0, 280), url: dataUrl };
   }
 
   return {
-    name: `${file.name.slice(0, 240)} (>280KB — share during call)`,
+    name: `${file.name.slice(0, 240)} (>600KB — share during call)`,
     url: "#",
   };
 }
