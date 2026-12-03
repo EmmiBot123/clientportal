@@ -3,18 +3,40 @@
 import React, { useState } from "react";
 import { Download, Eye, FileArchive } from "lucide-react";
 import { GerberViewerModal } from "@/components/GerberViewerModal";
+import { resolveAttachmentBlobUrl } from "@/lib/pcb-service";
 import type { ProjectAttachment } from "@/types/pcb";
 
 interface AttachmentListProps {
   attachments: ProjectAttachment[];
+  projectId?: string;
 }
 
-export function AttachmentList({ attachments }: AttachmentListProps) {
+export function AttachmentList({ attachments, projectId }: AttachmentListProps) {
   const [viewFile, setViewFile] = useState<ProjectAttachment | null>(null);
+  const [downloadingName, setDownloadingName] = useState<string | null>(null);
 
   if (!attachments || attachments.length === 0) {
     return null;
   }
+
+  const handleDownload = async (file: ProjectAttachment) => {
+    if (!file.url || file.url === "#") return;
+    setDownloadingName(file.name);
+    try {
+      const resolved = await resolveAttachmentBlobUrl(projectId, file.url);
+      const a = document.createElement("a");
+      a.href = resolved.url;
+      a.download = file.name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      if (resolved.revoke) {
+        window.setTimeout(() => URL.revokeObjectURL(resolved.url), 10_000);
+      }
+    } finally {
+      setDownloadingName(null);
+    }
+  };
 
   return (
     <>
@@ -35,16 +57,28 @@ export function AttachmentList({ attachments }: AttachmentListProps) {
                     <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>View {file.name}</span>
                   </button>
-                  <a
-                    href={file.url}
-                    download={file.name}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    title={`Download ${file.name}`}
-                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[var(--border-col)] bg-[var(--card)] px-2.5 text-xs font-medium transition hover:border-[var(--brand)]"
-                  >
-                    <Download className="h-3.5 w-3.5 text-[var(--fg-muted)]" aria-hidden="true" />
-                  </a>
+                  {file.url.startsWith("firestore-chunk://") ? (
+                    <button
+                      type="button"
+                      disabled={downloadingName === file.name}
+                      onClick={() => void handleDownload(file)}
+                      title={`Download ${file.name}`}
+                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[var(--border-col)] bg-[var(--card)] px-2.5 text-xs font-medium transition hover:border-[var(--brand)] disabled:opacity-50"
+                    >
+                      <Download className="h-3.5 w-3.5 text-[var(--fg-muted)]" aria-hidden="true" />
+                    </button>
+                  ) : (
+                    <a
+                      href={file.url}
+                      download={file.name}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={`Download ${file.name}`}
+                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[var(--border-col)] bg-[var(--card)] px-2.5 text-xs font-medium transition hover:border-[var(--brand)]"
+                    >
+                      <Download className="h-3.5 w-3.5 text-[var(--fg-muted)]" aria-hidden="true" />
+                    </a>
+                  )}
                 </>
               ) : (
                 <span className="inline-flex min-h-[38px] items-center gap-2 rounded-lg border border-[var(--border-col)] bg-[var(--card)] px-3 text-xs font-medium text-[var(--fg-muted)]">
@@ -57,7 +91,11 @@ export function AttachmentList({ attachments }: AttachmentListProps) {
         </ul>
       </div>
 
-      <GerberViewerModal file={viewFile} onClose={() => setViewFile(null)} />
+      <GerberViewerModal
+        file={viewFile}
+        projectId={projectId}
+        onClose={() => setViewFile(null)}
+      />
     </>
   );
 }

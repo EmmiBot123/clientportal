@@ -4,10 +4,12 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import JSZip from "jszip";
 import { Download, Eye, Layers, RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
 import { ModalDialog } from "@/components/ModalDialog";
+import { resolveAttachmentBlobUrl } from "@/lib/pcb-service";
 import type { ProjectAttachment } from "@/types/pcb";
 
 interface GerberViewerModalProps {
   file: ProjectAttachment | null;
+  projectId?: string;
   onClose: () => void;
 }
 
@@ -233,10 +235,15 @@ function parseRs274x(text: string): ParsedShape[] {
   return shapes;
 }
 
-export function GerberViewerModal({ file, onClose }: GerberViewerModalProps) {
+export function GerberViewerModal({
+  file,
+  projectId,
+  onClose,
+}: GerberViewerModalProps) {
   const [layers, setLayers] = useState<GerberLayer[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [resolvedUrl, setResolvedUrl] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
@@ -250,6 +257,7 @@ export function GerberViewerModal({ file, onClose }: GerberViewerModalProps) {
     }
 
     let cancelled = false;
+    let objectUrlToRevoke: string | null = null;
     const load = async () => {
       setLoading(true);
       setError(null);
@@ -257,7 +265,16 @@ export function GerberViewerModal({ file, onClose }: GerberViewerModalProps) {
       setPan({ x: 0, y: 0 });
       setSelectedRawLayer(null);
       try {
-        const res = await fetch(file.url);
+        const resolved = await resolveAttachmentBlobUrl(projectId, file.url);
+        if (resolved.revoke) {
+          objectUrlToRevoke = resolved.url;
+        }
+        if (cancelled) {
+          if (objectUrlToRevoke) URL.revokeObjectURL(objectUrlToRevoke);
+          return;
+        }
+        setResolvedUrl(resolved.url);
+        const res = await fetch(resolved.url);
         const buf = await res.arrayBuffer();
         const loadedLayers: GerberLayer[] = [];
 
@@ -326,8 +343,11 @@ export function GerberViewerModal({ file, onClose }: GerberViewerModalProps) {
     void load();
     return () => {
       cancelled = true;
+      if (objectUrlToRevoke) {
+        URL.revokeObjectURL(objectUrlToRevoke);
+      }
     };
-  }, [file]);
+  }, [file, projectId]);
 
   const bounds = useMemo(() => {
     let minX = Infinity;
@@ -443,9 +463,9 @@ export function GerberViewerModal({ file, onClose }: GerberViewerModalProps) {
                 <Layers className="h-3.5 w-3.5" aria-hidden="true" />
                 Layers ({layers.length})
               </span>
-              {file ? (
+              {file && resolvedUrl ? (
                 <a
-                  href={file.url}
+                  href={resolvedUrl}
                   download={file.name}
                   className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-500 hover:underline"
                 >

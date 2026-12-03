@@ -36,6 +36,7 @@ const turnUser = process.env.NEXT_PUBLIC_TURN_USER?.trim();
 const turnPass = process.env.NEXT_PUBLIC_TURN_PASS?.trim();
 
 export const ICE_SERVERS: RTCConfiguration = {
+  iceCandidatePoolSize: 10,
   iceServers: [
     { urls: "stun:stun.l.google.com:19302" },
     { urls: "stun:stun1.l.google.com:19302" },
@@ -234,6 +235,24 @@ export async function answerCallSession(
   await updateDoc(doc(fb.db, "calls", callId), {
     status: "active",
     answer,
+  });
+}
+
+export async function updateCallOffer(
+  callId: string,
+  offer: { type: "offer"; sdp: string }
+): Promise<void> {
+  const fb = getFirebaseServices();
+  if (!fb) {
+    writeDemoDb((db) => ({
+      ...db,
+      calls: db.calls.map((c) => (c.id === callId ? { ...c, offer } : c)),
+    }));
+    return;
+  }
+
+  await updateDoc(doc(fb.db, "calls", callId), {
+    offer,
   });
 }
 

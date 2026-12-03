@@ -430,7 +430,10 @@ export default function ClientPortalPage() {
                       </div>
                     </div>
 
-                    <AttachmentList attachments={selectedProject.attachments} />
+                    <AttachmentList
+                      attachments={selectedProject.attachments}
+                      projectId={selectedProject.id}
+                    />
                   </div>
 
                   <nav

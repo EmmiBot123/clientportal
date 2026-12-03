@@ -236,10 +236,14 @@ export function GroupCallModal({
               rStream.addTrack(track);
             }
           });
-        } else {
+        } else if (!rStream.getTracks().some((t) => t.id === event.track.id)) {
           rStream.addTrack(event.track);
         }
-        setRemoteStreams((prev) => ({ ...prev, [peerUid]: rStream }));
+        // Pass a fresh MediaStream reference so RemotePeerTile's effect re-binds new tracks
+        setRemoteStreams((prev) => ({
+          ...prev,
+          [peerUid]: new MediaStream(rStream.getTracks()),
+        }));
       };
 
       pc.onicecandidate = (event) => {
@@ -410,11 +414,35 @@ export function GroupCallModal({
       }
     );
 
+    const handlePageExit = () => {
+      void leaveGroupCallRoom(activeRoomId, currentUser.uid);
+    };
+    window.addEventListener("pagehide", handlePageExit);
+    window.addEventListener("beforeunload", handlePageExit);
+
     return () => {
+      window.removeEventListener("pagehide", handlePageExit);
+      window.removeEventListener("beforeunload", handlePageExit);
       unsubRoom();
       unsubSignals();
     };
   }, [activeRoomId, currentUser, cleanupAll, getOrCreatePeer]);
+
+  // Bind local video element once the group call modal mounts
+  useEffect(() => {
+    if (!activeRoomId || !localVideoRef.current) return;
+    const src =
+      isScreenSharing && screenStreamRef.current
+        ? screenStreamRef.current
+        : localStreamRef.current;
+    if (localVideoRef.current.srcObject !== src) {
+      localVideoRef.current.srcObject = src;
+    }
+    if (src) {
+      localVideoRef.current.muted = true;
+      void localVideoRef.current.play().catch(() => {});
+    }
+  }, [activeRoomId, camEnabled, isScreenSharing]);
 
   const handleJoinRoom = async (target: GroupCallRoom) => {
     if (!currentUser) return;

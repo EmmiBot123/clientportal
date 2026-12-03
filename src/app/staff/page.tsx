@@ -414,7 +414,10 @@ export default function StaffWorkspacePage() {
                       <p className="mt-2 text-sm leading-relaxed text-[var(--fg-muted)]">
                         {selectedProject.description}
                       </p>
-                      <AttachmentList attachments={selectedProject.attachments} />
+                      <AttachmentList
+                        attachments={selectedProject.attachments}
+                        projectId={selectedProject.id}
+                      />
                     </div>
 
                     <div className="flex flex-wrap gap-2">
@@ -635,7 +638,7 @@ export default function StaffWorkspacePage() {
                       setGerberFile(null);
                       setFeedback(
                         added.url === "#"
-                          ? `File "${added.name}" exceeded 280 KB even after ZIP compression.`
+                          ? `File "${added.name}" could not be stored.`
                           : `Uploaded "${added.name}" — now viewable in Client, Staff & Admin.`
                       );
                     } catch (err) {

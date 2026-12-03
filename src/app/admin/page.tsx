@@ -1240,7 +1240,10 @@ export default function AdminDashboardPage() {
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="flex-1">
                     <p className="text-sm text-[var(--fg-muted)]">{inspectProject.description}</p>
-                    <AttachmentList attachments={inspectProject.attachments} />
+                    <AttachmentList
+                      attachments={inspectProject.attachments}
+                      projectId={inspectProject.id}
+                    />
                     <label className="mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-dashed border-[var(--border-col)] bg-[var(--card-muted)]/40 px-3 py-1.5 text-xs font-medium hover:border-emerald-500">
                       <span>+ Upload Gerber ZIP / Project File</span>
                       <input

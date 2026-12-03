@@ -12,6 +12,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDocs,
   onSnapshot,
   orderBy,
   query,
@@ -146,10 +147,30 @@ async function compressImageToDataUrl(
 const useFirebaseStorage =
   process.env.NEXT_PUBLIC_ENABLE_FIREBASE_STORAGE === "true";
 
+const ATTACHMENT_CHUNK_SIZE = 350_000;
+const MAX_CHUNKED_BASE64_LEN = 5_000_000;
+const INLINE_ATTACHMENT_MAX_BASE64 = 120_000;
+
+function parseDataUrlParts(dataUrl: string): { mime: string; base64: string } {
+  const commaIdx = dataUrl.indexOf(",");
+  if (commaIdx === -1) {
+    return { mime: "application/octet-stream", base64: dataUrl };
+  }
+  const header = dataUrl.slice(0, commaIdx);
+  const base64 = dataUrl.slice(commaIdx + 1);
+  const mimeMatch = header.match(/^data:([^;]+)/);
+  return {
+    mime: mimeMatch?.[1] || "application/octet-stream",
+    base64,
+  };
+}
+
 async function prepareAttachmentPayload(
   projectId: string,
   file: File,
-  now: number
+  now: number,
+  uploaderUid?: string,
+  existingAttachments?: ProjectAttachment[]
 ): Promise<ProjectAttachment> {
   const fb = getFirebaseServices();
   if (fb && useFirebaseStorage) {
@@ -162,16 +183,19 @@ async function prepareAttachmentPayload(
       const url = await getDownloadURL(storageRef);
       return { name: file.name, url };
     } catch {
-      // Fall back to inline data URL when Storage is unavailable
+      // Fall back to Firestore storage when Firebase Storage is unavailable
     }
   }
 
   let candidateFile: Blob = file;
   let candidateName = file.name;
-  if (candidateFile.size > 600 * 1024) {
+  const isZip = file.name.toLowerCase().endsWith(".zip");
+  // Always compress non-zip CAD/Gerber files (ASCII Gerbers compress 5x-15x),
+  // and re-compress larger zips to maximize fit on Spark plan.
+  if (!isZip || candidateFile.size > 150 * 1024) {
     try {
       const zip = new JSZip();
-      if (file.name.toLowerCase().endsWith(".zip")) {
+      if (isZip) {
         const loaded = await JSZip.loadAsync(await file.arrayBuffer());
         for (const [entryName, entry] of Object.entries(loaded.files)) {
           if (!entry.dir) {
@@ -189,21 +213,118 @@ async function prepareAttachmentPayload(
       });
       if (compressed.size < candidateFile.size) {
         candidateFile = compressed;
+      } else if (!isZip) {
+        candidateName = file.name;
       }
     } catch {
-      // Keep original file if compression fails
+      candidateName = file.name;
     }
   }
 
-  if (candidateFile.size <= 600 * 1024) {
-    const dataUrl = await fileToDataUrl(candidateFile);
-    return { name: candidateName.slice(0, 280), url: dataUrl };
+  const dataUrl = await fileToDataUrl(candidateFile);
+  if (!fb) {
+    if (candidateFile.size <= 2 * 1024 * 1024) {
+      return { name: candidateName.slice(0, 280), url: dataUrl };
+    }
+    throw new Error("File is too large for demo mode (>2 MB compressed).");
   }
 
+  const { mime, base64 } = parseDataUrlParts(dataUrl);
+  const existingInlineBytes = (existingAttachments || []).reduce(
+    (sum, a) => sum + (a.url.startsWith("data:") ? a.url.length : 0),
+    0
+  );
+
+  // Small files fit inline in the project doc; larger files are chunked into a subcollection
+  // so they never hit Firestore's 1 MiB document size limit on the free Spark plan.
+  if (
+    base64.length <= INLINE_ATTACHMENT_MAX_BASE64 &&
+    existingInlineBytes + base64.length < 300_000
+  ) {
+    const safeMime = mime || "application/octet-stream";
+    return {
+      name: candidateName.slice(0, 280),
+      url: `data:${safeMime};base64,${base64}`,
+    };
+  }
+
+  if (base64.length > MAX_CHUNKED_BASE64_LEN) {
+    throw new Error(
+      "File exceeds 3.7 MB even after ZIP compression. Please split into smaller Gerber layers."
+    );
+  }
+
+  const uid = uploaderUid || fb.auth.currentUser?.uid;
+  if (!uid) {
+    throw new Error("You must be signed in to upload project files.");
+  }
+
+  const fileId = makeId("att").replace(/[^a-zA-Z0-9_-]/g, "");
+  const totalChunks = Math.ceil(base64.length / ATTACHMENT_CHUNK_SIZE);
+  const chunksCol = collection(fb.db, "projects", projectId, "attachmentChunks");
+
+  for (let i = 0; i < totalChunks; i++) {
+    const slice = base64.slice(
+      i * ATTACHMENT_CHUNK_SIZE,
+      (i + 1) * ATTACHMENT_CHUNK_SIZE
+    );
+    await setDoc(doc(chunksCol, `${fileId}_${i}`), {
+      projectId,
+      fileId,
+      chunkIndex: i,
+      totalChunks,
+      data: slice,
+      uploadedByUid: uid,
+      createdAt: now,
+    });
+  }
+
+  const safeMime = mime || "application/octet-stream";
   return {
-    name: `${file.name.slice(0, 240)} (>600KB — share during call)`,
-    url: "#",
+    name: candidateName.slice(0, 280),
+    url: `firestore-chunk://${fileId}?chunks=${totalChunks}&mime=${encodeURIComponent(safeMime)}`,
   };
+}
+
+export async function resolveAttachmentBlobUrl(
+  projectId: string | undefined,
+  url: string
+): Promise<{ url: string; revoke: boolean }> {
+  if (!url.startsWith("firestore-chunk://")) {
+    return { url, revoke: false };
+  }
+  const fb = getFirebaseServices();
+  if (!fb || !projectId) {
+    throw new Error("Cannot load chunked attachment without project context.");
+  }
+
+  const withoutScheme = url.slice("firestore-chunk://".length);
+  const [fileId, queryStr = ""] = withoutScheme.split("?");
+  const params = new URLSearchParams(queryStr);
+  const mime = params.get("mime") || "application/octet-stream";
+
+  const snap = await getDocs(
+    query(
+      collection(fb.db, "projects", projectId, "attachmentChunks"),
+      where("fileId", "==", fileId)
+    )
+  );
+  if (snap.empty) {
+    throw new Error("Attachment data chunks not found.");
+  }
+
+  const parts = snap.docs
+    .map((d) => d.data() as { chunkIndex: number; data: string })
+    .sort((a, b) => a.chunkIndex - b.chunkIndex)
+    .map((d) => d.data);
+  const base64 = parts.join("");
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  const blob = new Blob([bytes], { type: mime });
+  return { url: URL.createObjectURL(blob), revoke: true };
 }
 
 export async function uploadProjectAttachment(input: {
@@ -213,7 +334,13 @@ export async function uploadProjectAttachment(input: {
 }): Promise<ProjectAttachment> {
   const now = Date.now();
   const fb = getFirebaseServices();
-  const attachment = await prepareAttachmentPayload(input.project.id, input.file, now);
+  const attachment = await prepareAttachmentPayload(
+    input.project.id,
+    input.file,
+    now,
+    input.uploader.uid,
+    input.project.attachments
+  );
   const nextAttachments = [...(input.project.attachments || []), attachment].slice(0, 20);
 
   if (!fb) {
@@ -609,7 +736,15 @@ export async function createPcbRequest(input: {
   const projectRef = doc(collection(fb.db, "projects"));
   if (input.attachmentFiles?.length) {
     for (const file of input.attachmentFiles) {
-      attachments.push(await prepareAttachmentPayload(projectRef.id, file, now));
+      attachments.push(
+        await prepareAttachmentPayload(
+          projectRef.id,
+          file,
+          now,
+          input.client.uid,
+          attachments
+        )
+      );
     }
   }
 
