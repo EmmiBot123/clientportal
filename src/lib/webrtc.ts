@@ -305,9 +305,9 @@ export async function saveCallRecording(input: {
   durationSec: number;
 }): Promise<string | null> {
   const fb = getFirebaseServices();
-  const hasBucket = Boolean(
-    process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET?.trim()
-  );
+  const hasBucket =
+    process.env.NEXT_PUBLIC_ENABLE_FIREBASE_STORAGE === "true" &&
+    Boolean(process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET?.trim());
 
   let recordingUrl: string | null = null;
   if (fb && hasBucket) {

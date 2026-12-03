@@ -6,6 +6,7 @@ import {
   signOut as firebaseSignOut,
   updateProfile,
 } from "firebase/auth";
+import JSZip from "jszip";
 import {
   addDoc,
   collection,
@@ -82,7 +83,7 @@ async function triggerEmailNotification(payload: {
   }
 }
 
-function fileToDataUrl(file: File): Promise<string> {
+function fileToDataUrl(file: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
@@ -143,8 +144,7 @@ async function compressImageToDataUrl(
 }
 
 const useFirebaseStorage =
-  process.env.NEXT_PUBLIC_ENABLE_FIREBASE_STORAGE !== "false" &&
-  Boolean(process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET?.trim());
+  process.env.NEXT_PUBLIC_ENABLE_FIREBASE_STORAGE === "true";
 
 function logSnapshotError(scope: string, err: unknown) {
   if (!getFirebaseServices()?.auth.currentUser) return;
@@ -449,14 +449,44 @@ export async function createPcbRequest(input: {
       }
       if (uploadedUrl) {
         attachments.push({ name: file.name, url: uploadedUrl });
-      } else if (file.size <= 280 * 1024) {
-        const dataUrl = await fileToDataUrl(file);
-        attachments.push({ name: file.name.slice(0, 280), url: dataUrl });
       } else {
-        attachments.push({
-          name: `${file.name.slice(0, 240)} (>280KB — enable Firebase Storage)`,
-          url: "#",
-        });
+        let candidateFile: Blob = file;
+        let candidateName = file.name;
+        if (candidateFile.size > 280 * 1024) {
+          try {
+            const zip = new JSZip();
+            if (file.name.toLowerCase().endsWith(".zip")) {
+              const loaded = await JSZip.loadAsync(await file.arrayBuffer());
+              for (const [entryName, entry] of Object.entries(loaded.files)) {
+                if (!entry.dir) {
+                  zip.file(entryName, await entry.async("uint8array"));
+                }
+              }
+            } else {
+              zip.file(file.name, await file.arrayBuffer());
+              candidateName = `${file.name}.zip`;
+            }
+            const compressed = await zip.generateAsync({
+              type: "blob",
+              compression: "DEFLATE",
+              compressionOptions: { level: 9 },
+            });
+            if (compressed.size < candidateFile.size) {
+              candidateFile = compressed;
+            }
+          } catch {
+            // Keep original file if compression fails
+          }
+        }
+        if (candidateFile.size <= 280 * 1024) {
+          const dataUrl = await fileToDataUrl(candidateFile);
+          attachments.push({ name: candidateName.slice(0, 280), url: dataUrl });
+        } else {
+          attachments.push({
+            name: `${file.name.slice(0, 240)} (>280KB — share during call)`,
+            url: "#",
+          });
+        }
       }
     }
   }
