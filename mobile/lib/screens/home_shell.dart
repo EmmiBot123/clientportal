@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../models/pcb_models.dart';
 import '../services/auth_service.dart';
@@ -632,14 +633,47 @@ class _HomeShellState extends State<HomeShell> {
               const SizedBox(height: 12),
               FilledButton(
                 onPressed: () async {
+                  final email = emailCtrl.text.trim();
+                  final pwd = pwdCtrl.text;
                   await _pcb.createUserAccountByAdmin(
                     name: nameCtrl.text,
-                    email: emailCtrl.text,
+                    email: email,
                     role: role,
-                    tempPassword: pwdCtrl.text,
+                    tempPassword: pwd,
                     specialty: specCtrl.text,
                   );
-                  if (ctx.mounted) Navigator.pop(ctx);
+                  if (!ctx.mounted) return;
+                  Navigator.pop(ctx);
+                  if (mounted) {
+                    final msg =
+                        'Welcome to Aronlabz!\nLogin URL: https://emmibot123.github.io/clientportal/auth/\nEmail: $email\nTemporary Password: $pwd';
+                    showDialog<void>(
+                      context: context,
+                      builder: (dCtx) => AlertDialog(
+                        title: const Text('Account Created'),
+                        content: Text('Email: $email\nTemp Password: $pwd'),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(dCtx),
+                            child: const Text('Close'),
+                          ),
+                          FilledButton.icon(
+                            icon: const Icon(Icons.chat),
+                            label: const Text('Share on WhatsApp'),
+                            onPressed: () {
+                              final url = Uri.parse(
+                                'https://wa.me/?text=${Uri.encodeComponent(msg)}',
+                              );
+                              launchUrl(
+                                url,
+                                mode: LaunchMode.externalApplication,
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                    );
+                  }
                 },
                 child: Text(role == 'staff' ? 'Create Staff' : 'Create Client'),
               ),

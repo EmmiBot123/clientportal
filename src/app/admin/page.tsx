@@ -10,6 +10,7 @@ import {
   Download,
   Eye,
   Mail,
+  MessageCircle,
   Phone,
   Plus,
   RefreshCw,
@@ -99,6 +100,7 @@ export default function AdminDashboardPage() {
   const [newStaffEmail, setNewStaffEmail] = useState("");
   const [newUserRole, setNewUserRole] = useState<"client" | "staff">("client");
   const [newStaffSpec, setNewStaffSpec] = useState("");
+  const [newUserPhone, setNewUserPhone] = useState("");
   const [newStaffTempPwd, setNewStaffTempPwd] = useState("AronUser#2026");
   const [sendSetupLink, setSendSetupLink] = useState(true);
   const [creatingStaff, setCreatingStaff] = useState(false);
@@ -117,7 +119,10 @@ export default function AdminDashboardPage() {
   const [staffFeedback, setStaffFeedback] = useState<string | null>(null);
   const [staffError, setStaffError] = useState<string | null>(null);
   const [createdCreds, setCreatedCreds] = useState<{
+    name: string;
     email: string;
+    role: "client" | "staff";
+    phone?: string;
     tempPassword: string;
     setupEmailSent: boolean;
   } | null>(null);
@@ -688,11 +693,15 @@ export default function AdminDashboardPage() {
                   email: newStaffEmail,
                   role: newUserRole,
                   specialty: newStaffSpec,
+                  phone: newUserPhone,
                   tempPassword: newStaffTempPwd,
                   sendSetupEmail: sendSetupLink,
                 });
                 setCreatedCreds({
+                  name: newStaffName.trim(),
                   email: res.email,
+                  role: newUserRole,
+                  phone: newUserPhone.trim(),
                   tempPassword: res.tempPassword,
                   setupEmailSent: res.setupEmailSent,
                 });
@@ -706,6 +715,7 @@ export default function AdminDashboardPage() {
                 setNewStaffName("");
                 setNewStaffEmail("");
                 setNewStaffSpec("");
+                setNewUserPhone("");
               } catch (err) {
                 setStaffError(
                   err instanceof Error ? err.message : "Failed to create account."
@@ -746,10 +756,14 @@ export default function AdminDashboardPage() {
               />
               <input
                 type="text"
-                aria-label="New staff specialty"
-                placeholder="Specialty (e.g. KiCad & SMT)"
-                value={newStaffSpec}
-                onChange={(e) => setNewStaffSpec(e.target.value)}
+                aria-label="Phone or WhatsApp number (optional)"
+                placeholder="WhatsApp / Phone (with country code)"
+                value={newUserRole === "staff" ? newStaffSpec : newUserPhone}
+                onChange={(e) =>
+                  newUserRole === "staff"
+                    ? setNewStaffSpec(e.target.value)
+                    : setNewUserPhone(e.target.value)
+                }
                 className="aron-input !min-h-[42px] text-xs"
               />
               <div className="flex gap-1.5">
@@ -793,7 +807,11 @@ export default function AdminDashboardPage() {
                 className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
               >
                 <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
-                {creatingStaff ? "Creating Staff..." : "Create Staff Account"}
+                {creatingStaff
+                  ? "Creating..."
+                  : newUserRole === "staff"
+                  ? "Create Staff Account"
+                  : "Create Client Account"}
               </button>
             </div>
 
@@ -812,25 +830,47 @@ export default function AdminDashboardPage() {
             {createdCreds ? (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs">
                 <div>
-                  <p className="font-semibold text-emerald-500">
-                    Share these temporary credentials (staff will be prompted to set a new password on first login):
+                  <p className="font-semibold text-emerald-600">
+                    Share these temporary credentials with {createdCreds.name} ({createdCreds.role}) — they will be prompted to set a new password on first login:
                   </p>
                   <p className="mt-1 font-mono">
                     Email: {createdCreds.email} | Temp Password: {createdCreds.tempPassword}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const msg = `Welcome to Aronlabz!\nLogin URL: ${window.location.origin}/auth\nEmail: ${createdCreds.email}\nTemporary Password: ${createdCreds.tempPassword}\n(You will be asked to change this password on your first sign-in.)`;
-                    void navigator.clipboard?.writeText(msg);
-                    setStaffFeedback("Copied login credentials to clipboard!");
-                  }}
-                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-emerald-600 px-3 font-semibold text-white hover:bg-emerald-700"
-                >
-                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                  Copy Credentials
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const loginUrl = window.location.href.replace(/\/admin\/?$/, "/auth");
+                      const msg = `Welcome to Aronlabz!\nLogin URL: ${loginUrl}\nEmail: ${createdCreds.email}\nTemporary Password: ${createdCreds.tempPassword}\n(You will be asked to change this password on your first sign-in.)`;
+                      void navigator.clipboard?.writeText(msg);
+                      setStaffFeedback("Copied login credentials to clipboard!");
+                    }}
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[var(--border-col)] bg-[var(--card)] px-3 font-semibold hover:bg-[var(--card-muted)]"
+                  >
+                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                    Copy
+                  </button>
+                  <a
+                    href={(() => {
+                      const loginUrl =
+                        typeof window !== "undefined"
+                          ? window.location.href.replace(/\/admin\/?$/, "/auth")
+                          : "https://emmibot123.github.io/clientportal/auth/";
+                      const msg = `Welcome to Aronlabz!\nLogin URL: ${loginUrl}\nEmail: ${createdCreds.email}\nTemporary Password: ${createdCreds.tempPassword}\n(You will be asked to change this password on your first sign-in.)`;
+                      const digits = (createdCreds.phone || "").replace(/[^0-9]/g, "");
+                      return digits
+                        ? `https://wa.me/${digits}?text=${encodeURIComponent(msg)}`
+                        : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+                    })()}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-emerald-600 px-3 font-semibold text-white hover:bg-emerald-700"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                    Share on WhatsApp
+                  </a>
+                </div>
               </div>
             ) : null}
           </form>
