@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -61,6 +62,45 @@ class PcbService {
     String? channel,
   }) {
     final col = _db.collection('projects').doc(projectId).collection('messages');
+    if (channel == 'group') {
+      late final StreamController<List<ProjectMessage>> controller;
+      StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? sub;
+      controller = StreamController<List<ProjectMessage>>.broadcast(
+        onListen: () {
+          void listenFiltered() {
+            sub?.cancel();
+            sub = col.where('channel', isEqualTo: 'group').snapshots().listen(
+              (snap) {
+                final list = snap.docs
+                    .map((d) => ProjectMessage.fromMap(d.data(), d.id))
+                    .toList()
+                  ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+                if (!controller.isClosed) controller.add(list);
+              },
+              onError: (_) {},
+            );
+          }
+
+          sub = col.orderBy('createdAt', descending: false).snapshots().listen(
+            (snap) {
+              final list = snap.docs
+                  .map((d) => ProjectMessage.fromMap(d.data(), d.id))
+                  .where((m) => m.channel == 'group')
+                  .toList()
+                ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+              if (!controller.isClosed) controller.add(list);
+            },
+            onError: (_) => listenFiltered(),
+          );
+        },
+        onCancel: () {
+          sub?.cancel();
+          controller.close();
+        },
+      );
+      return controller.stream;
+    }
+
     final query = channel != null
         ? col.where('channel', isEqualTo: channel)
         : col.orderBy('createdAt', descending: false);
