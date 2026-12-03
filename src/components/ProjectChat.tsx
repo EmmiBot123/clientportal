@@ -83,12 +83,16 @@ export function ProjectChat({
   }, [photoPreview]);
 
   const peerName =
-    currentUser.role === "client"
+    currentUser.role === "admin"
+      ? `${project.clientName} ↔ ${project.assignedStaffName || "Unassigned Staff"}`
+      : currentUser.role === "client"
       ? project.assignedStaffName || "Aronlabz Engineering Desk"
       : project.clientName;
 
   const peerSub =
-    currentUser.role === "client"
+    currentUser.role === "admin"
+      ? `Client & Staff Chat • ${project.stage}`
+      : currentUser.role === "client"
       ? project.assignedStaffId
         ? `Assigned Engineer • ${project.stage}`
         : "Awaiting engineer assignment"

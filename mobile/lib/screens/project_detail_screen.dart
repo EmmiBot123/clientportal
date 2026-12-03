@@ -14,6 +14,7 @@ class ProjectDetailScreen extends StatefulWidget {
   final AppUser currentUser;
   final List<AppUser> allUsers;
   final VoidCallback? onReorder;
+  final int initialTabIndex;
 
   const ProjectDetailScreen({
     super.key,
@@ -21,6 +22,7 @@ class ProjectDetailScreen extends StatefulWidget {
     required this.currentUser,
     required this.allUsers,
     this.onReorder,
+    this.initialTabIndex = 0,
   });
 
   @override
@@ -48,7 +50,11 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen>
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 5, vsync: this);
+    _tabs = TabController(
+      length: 5,
+      vsync: this,
+      initialIndex: widget.initialTabIndex.clamp(0, 4),
+    );
     _nextStage = widget.initialProject.stage;
     _courierCtrl.text = widget.initialProject.shippingInfo?.courier ?? '';
     _trackingCtrl.text =
@@ -169,14 +175,27 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen>
                 const SizedBox(height: 12),
                 Text(project.description, style: const TextStyle(fontSize: 13)),
                 const SizedBox(height: 10),
+                Text(
+                  'Client: ${project.clientName} (${project.clientEmail})${project.clientPhone != null && project.clientPhone!.isNotEmpty ? ' • ${project.clientPhone}' : ''}',
+                  style: const TextStyle(fontSize: 12, color: Color(0xFF52525B)),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Assigned Staff: ${project.assignedStaffName ?? 'Unassigned'}',
+                  style: const TextStyle(fontSize: 12, color: Color(0xFF52525B)),
+                ),
+                const SizedBox(height: 10),
                 Wrap(
                   spacing: 8,
                   runSpacing: 6,
                   children: [
                     Chip(label: Text(project.pcbSpecs.layers)),
                     Chip(label: Text('${project.pcbSpecs.dimensionsMm} mm')),
+                    Chip(label: Text('${project.pcbSpecs.thicknessMm} mm thick')),
                     Chip(label: Text('Qty ${project.pcbSpecs.quantity}')),
                     Chip(label: Text(project.pcbSpecs.surfaceFinish)),
+                    Chip(label: Text('Mask: ${project.pcbSpecs.solderMask}')),
+                    Chip(label: Text(project.pcbSpecs.urgency)),
                   ],
                 ),
               ],
@@ -615,6 +634,20 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen>
   Widget _buildChatTab(PcbProject project) {
     return Column(
       children: [
+        if (widget.currentUser.role == 'admin')
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            color: const Color(0xFFECFDF5),
+            child: Text(
+              'Client: ${project.clientName} ↔ Staff: ${project.assignedStaffName ?? 'Unassigned'}',
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF065F46),
+              ),
+            ),
+          ),
         Expanded(
           child: StreamBuilder<List<ProjectMessage>>(
             stream: _pcb.streamProjectMessages(project.id),

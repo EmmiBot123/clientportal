@@ -134,6 +134,20 @@ export default function AdminDashboardPage() {
   const [userSearch, setUserSearch] = useState("");
   const [userRoleFilter, setUserRoleFilter] = useState<"all" | UserRole>("all");
   const [selectedMemberForProjects, setSelectedMemberForProjects] = useState<AppUser | null>(null);
+  const [inspectTab, setInspectTab] = useState<
+    "all" | "details" | "chat" | "stages" | "media"
+  >("all");
+
+  const openInspectProject = (
+    proj: PcbProject,
+    tab: "all" | "details" | "chat" | "stages" | "media" = "all"
+  ) => {
+    setInspectProject(proj);
+    setInspectTab(tab);
+    setQuoteAmount(proj.quotedAmount !== undefined ? String(proj.quotedAmount) : "");
+    setQuoteCurrency(proj.currency || "INR");
+    setQuoteDays(proj.estimatedDays !== undefined ? String(proj.estimatedDays) : "7");
+  };
 
   const tableCaptionId = useId();
   const staffSelectId = useId();
@@ -608,24 +622,19 @@ export default function AdminDashboardPage() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => {
-                              setInspectProject(proj);
-                              setQuoteAmount(
-                                proj.quotedAmount !== undefined
-                                  ? String(proj.quotedAmount)
-                                  : ""
-                              );
-                              setQuoteCurrency(proj.currency || "INR");
-                              setQuoteDays(
-                                proj.estimatedDays !== undefined
-                                  ? String(proj.estimatedDays)
-                                  : "7"
-                              );
-                            }}
+                            onClick={() => openInspectProject(proj, "all")}
                             className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-[var(--border-col)] px-3 text-xs font-medium hover:bg-[var(--card-muted)]"
                           >
                             <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                             Inspect
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openInspectProject(proj, "chat")}
+                            className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/10 px-3 text-xs font-medium text-sky-600 hover:bg-sky-500/20 dark:text-sky-400"
+                          >
+                            <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                            Chat
                           </button>
                         </div>
                       </td>
@@ -1178,73 +1187,180 @@ export default function AdminDashboardPage() {
       >
         {inspectProject ? (
           <div className="space-y-6">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="flex-1">
-                <p className="text-sm text-[var(--fg-muted)]">{inspectProject.description}</p>
-                <AttachmentList attachments={inspectProject.attachments} />
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap gap-1.5 rounded-xl border border-[var(--border-col)] bg-[var(--card-muted)]/40 p-1.5">
+              {(
+                [
+                  { id: "all", label: "All Details" },
+                  { id: "chat", label: `Client ↔ Staff Chat (${inspectMessages.length})` },
+                  { id: "details", label: "Specs & Quote" },
+                  { id: "stages", label: "Stages & DFM" },
+                  {
+                    id: "media",
+                    label: `Photos & Calls (${inspectImages.length + inspectCalls.length + inspectGroupCalls.length})`,
+                  },
+                ] as const
+              ).map((tab) => (
                 <button
+                  key={tab.id}
                   type="button"
-                  onClick={() =>
-                    setOutgoingCall({
-                      project: inspectProject,
-                      calleeUid: inspectProject.clientId,
-                      calleeName: inspectProject.clientName,
-                      callType: "video",
-                    })
-                  }
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--border-col)] bg-[var(--card-muted)] px-3 text-xs font-semibold hover:border-emerald-500"
+                  onClick={() => setInspectTab(tab.id)}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                    inspectTab === tab.id
+                      ? "bg-emerald-600 text-white shadow-xs"
+                      : "text-[var(--fg-muted)] hover:bg-[var(--card)] hover:text-[var(--fg)]"
+                  }`}
                 >
-                  <Phone className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
-                  Call Client
+                  {tab.label}
                 </button>
-                {inspectProject.assignedStaffId ? (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setOutgoingCall({
-                        project: inspectProject,
-                        calleeUid: inspectProject.assignedStaffId!,
-                        calleeName: inspectProject.assignedStaffName || "Staff Engineer",
-                        callType: "video",
-                      })
-                    }
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--border-col)] bg-[var(--card-muted)] px-3 text-xs font-semibold hover:border-emerald-500"
-                  >
-                    <Video className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
-                    Call Staff
-                  </button>
-                ) : null}
-                <button
-                  type="button"
-                  onClick={() => setShowTeamCall(true)}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-700"
-                >
-                  <Users className="h-3.5 w-3.5" aria-hidden="true" />
-                  Group Call
-                </button>
-                <ProjectReportButton project={inspectProject} images={inspectImages} />
-                <button
-                  type="button"
-                  onClick={async () => {
-                    if (
-                      typeof window !== "undefined" &&
-                      !window.confirm(`Delete project "${inspectProject.title}" permanently?`)
-                    ) {
-                      return;
-                    }
-                    await deleteProjectByAdmin(inspectProject.id);
-                    setInspectProject(null);
-                  }}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-red-500/40 bg-red-500/10 px-3 text-xs font-semibold text-red-500 hover:bg-red-500/20"
-                >
-                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  Delete Project
-                </button>
-              </div>
+              ))}
             </div>
 
+            {inspectTab === "chat" ? (
+              <div>
+                <h2 className="mb-3 text-base font-bold">
+                  Client ↔ Staff Chat ({inspectMessages.length})
+                </h2>
+                <ProjectChat
+                  project={inspectProject}
+                  currentUser={user}
+                  messages={inspectMessages}
+                />
+              </div>
+            ) : null}
+
+            {(inspectTab === "all" || inspectTab === "details") ? (
+              <>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="flex-1">
+                    <p className="text-sm text-[var(--fg-muted)]">{inspectProject.description}</p>
+                    <AttachmentList attachments={inspectProject.attachments} />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setOutgoingCall({
+                          project: inspectProject,
+                          calleeUid: inspectProject.clientId,
+                          calleeName: inspectProject.clientName,
+                          callType: "video",
+                        })
+                      }
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--border-col)] bg-[var(--card-muted)] px-3 text-xs font-semibold hover:border-emerald-500"
+                    >
+                      <Phone className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
+                      Call Client
+                    </button>
+                    {inspectProject.assignedStaffId ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setOutgoingCall({
+                            project: inspectProject,
+                            calleeUid: inspectProject.assignedStaffId!,
+                            calleeName: inspectProject.assignedStaffName || "Staff Engineer",
+                            callType: "video",
+                          })
+                        }
+                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--border-col)] bg-[var(--card-muted)] px-3 text-xs font-semibold hover:border-emerald-500"
+                      >
+                        <Video className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
+                        Call Staff
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      onClick={() => setShowTeamCall(true)}
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-700"
+                    >
+                      <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                      Group Call
+                    </button>
+                    <ProjectReportButton project={inspectProject} images={inspectImages} />
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (
+                          typeof window !== "undefined" &&
+                          !window.confirm(`Delete project "${inspectProject.title}" permanently?`)
+                        ) {
+                          return;
+                        }
+                        await deleteProjectByAdmin(inspectProject.id);
+                        setInspectProject(null);
+                      }}
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-red-500/40 bg-red-500/10 px-3 text-xs font-semibold text-red-500 hover:bg-red-500/20"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      Delete Project
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 rounded-xl border border-[var(--border-col)] bg-[var(--card-muted)]/30 p-3.5 text-xs sm:grid-cols-2 lg:grid-cols-4">
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--fg-muted)]">
+                      Client Details
+                    </p>
+                    <p className="mt-1 font-semibold">{inspectProject.clientName}</p>
+                    <p className="text-[var(--fg-muted)]">{inspectProject.clientEmail}</p>
+                    <p className="text-[var(--fg-muted)]">
+                      Phone: {inspectProject.clientPhone || "N/A"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--fg-muted)]">
+                      Engineering &amp; Stage
+                    </p>
+                    <p className="mt-1 font-semibold">
+                      Staff: {inspectProject.assignedStaffName || "Unassigned"}
+                    </p>
+                    <p className="text-emerald-600 dark:text-emerald-400">
+                      Stage: {inspectProject.stage}
+                    </p>
+                    <p className="text-[var(--fg-muted)]">
+                      Updated: {new Date(inspectProject.updatedAt).toLocaleString()}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--fg-muted)]">
+                      PCB Specifications
+                    </p>
+                    <p className="mt-1">
+                      {inspectProject.pcbSpecs.layers} • {inspectProject.pcbSpecs.dimensionsMm} mm
+                    </p>
+                    <p className="text-[var(--fg-muted)]">
+                      Thickness: {inspectProject.pcbSpecs.thicknessMm} mm • Qty{" "}
+                      {inspectProject.pcbSpecs.quantity}
+                    </p>
+                    <p className="text-[var(--fg-muted)]">
+                      Finish: {inspectProject.pcbSpecs.surfaceFinish} • Mask:{" "}
+                      {inspectProject.pcbSpecs.solderMask} ({inspectProject.pcbSpecs.urgency})
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--fg-muted)]">
+                      Quote &amp; Status
+                    </p>
+                    <p className="mt-1 font-semibold">
+                      {inspectProject.quotedAmount !== undefined
+                        ? `${inspectProject.currency || "INR"} ${inspectProject.quotedAmount.toLocaleString()} (${inspectProject.estimatedDays ?? 7}d)`
+                        : "Not quoted yet"}
+                    </p>
+                    <p className="text-[var(--fg-muted)]">
+                      Status: {(inspectProject.quoteStatus || "pending").replace("_", " ")}
+                    </p>
+                    {inspectProject.quoteNote ? (
+                      <p className="text-[var(--fg-muted)]">
+                        Note: {inspectProject.quoteNote}
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+              </>
+            ) : null}
+
+            {(inspectTab === "all" || inspectTab === "details") ? (
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
@@ -1311,54 +1427,65 @@ export default function AdminDashboardPage() {
                 {savingQuote ? "Saving..." : "Set Quote & ETA"}
               </button>
             </form>
+            ) : null}
 
-            <StageTimeline
-              currentStage={inspectProject.stage}
-              stages={inspectProject.customStages}
-              history={inspectProject.stageHistory}
-            />
-            <DfmChecklistCard
-              project={inspectProject}
-              currentUser={user}
-              editable
-            />
-            <ShippingTrackerCard
-              project={inspectProject}
-              currentUser={user}
-              editable
-            />
-            <div>
-              <h2 className="mb-3 text-base font-bold">
-                Uploaded PCB Images ({inspectImages.length})
-              </h2>
-              <ImageGalleryModal images={inspectImages} currentUser={user} />
-            </div>
-            <div>
-              <h2 className="mb-3 text-base font-bold">
-                Call History ({inspectCalls.length + inspectGroupCalls.length})
-              </h2>
-              <CallHistoryList calls={inspectCalls} groupCalls={inspectGroupCalls} />
-            </div>
-            <div>
-              <h2 className="mb-3 text-base font-bold">
-                Scheduled Calls &amp; Meetings ({inspectMeetings.length})
-              </h2>
-              <MeetingScheduler
-                project={inspectProject}
-                currentUser={user}
-                meetings={inspectMeetings}
-              />
-            </div>
-            <div>
-              <h2 className="mb-3 text-base font-bold">
-                Saved Chat History ({inspectMessages.length})
-              </h2>
-              <ProjectChat
-                project={inspectProject}
-                currentUser={user}
-                messages={inspectMessages}
-              />
-            </div>
+            {(inspectTab === "all" || inspectTab === "stages") ? (
+              <>
+                <StageTimeline
+                  currentStage={inspectProject.stage}
+                  stages={inspectProject.customStages}
+                  history={inspectProject.stageHistory}
+                />
+                <DfmChecklistCard
+                  project={inspectProject}
+                  currentUser={user}
+                  editable
+                />
+                <ShippingTrackerCard
+                  project={inspectProject}
+                  currentUser={user}
+                  editable
+                />
+              </>
+            ) : null}
+            {(inspectTab === "all" || inspectTab === "media") ? (
+              <>
+                <div>
+                  <h2 className="mb-3 text-base font-bold">
+                    Uploaded PCB Images ({inspectImages.length})
+                  </h2>
+                  <ImageGalleryModal images={inspectImages} currentUser={user} />
+                </div>
+                <div>
+                  <h2 className="mb-3 text-base font-bold">
+                    Call History ({inspectCalls.length + inspectGroupCalls.length})
+                  </h2>
+                  <CallHistoryList calls={inspectCalls} groupCalls={inspectGroupCalls} />
+                </div>
+                <div>
+                  <h2 className="mb-3 text-base font-bold">
+                    Scheduled Calls &amp; Meetings ({inspectMeetings.length})
+                  </h2>
+                  <MeetingScheduler
+                    project={inspectProject}
+                    currentUser={user}
+                    meetings={inspectMeetings}
+                  />
+                </div>
+              </>
+            ) : null}
+            {inspectTab === "all" ? (
+              <div>
+                <h2 className="mb-3 text-base font-bold">
+                  Client ↔ Staff Chat ({inspectMessages.length})
+                </h2>
+                <ProjectChat
+                  project={inspectProject}
+                  currentUser={user}
+                  messages={inspectMessages}
+                />
+              </div>
+            ) : null}
           </div>
         ) : null}
       </ModalDialog>
@@ -1410,16 +1537,29 @@ export default function AdminDashboardPage() {
                           {p.pcbSpecs.quantity}
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedMemberForProjects(null);
-                          setInspectProject(p);
-                        }}
-                        className="rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-700"
-                      >
-                        Inspect &amp; Report
-                      </button>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedMemberForProjects(null);
+                            openInspectProject(p, "chat");
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/10 px-3 py-1.5 font-semibold text-sky-600 hover:bg-sky-500/20 dark:text-sky-400"
+                        >
+                          <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                          Chat
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedMemberForProjects(null);
+                            openInspectProject(p, "all");
+                          }}
+                          className="rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-700"
+                        >
+                          Inspect &amp; Report
+                        </button>
+                      </div>
                     </div>
                     <div className="mt-2 flex flex-wrap gap-3 text-[11px] text-[var(--fg-muted)]">
                       <span>

@@ -124,6 +124,17 @@ class ClientProjectsScreen extends StatelessWidget {
                         ),
                       ),
                     ),
+                    onOpenChat: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => ProjectDetailScreen(
+                          initialProject: p,
+                          currentUser: adminUser,
+                          allUsers: allUsers,
+                          initialTabIndex: 3,
+                        ),
+                      ),
+                    ),
                     onShowReport: () => _showReportSheet(context, p),
                   ),
             ],
@@ -164,11 +175,14 @@ class ClientProjectsScreen extends StatelessWidget {
               style: const TextStyle(fontSize: 12, color: Color(0xFF52525B)),
             ),
             const Divider(height: 24),
-            _ReportRow('Client', '${p.clientName} (${p.clientEmail})'),
+            _ReportRow(
+              'Client',
+              '${p.clientName} (${p.clientEmail})${p.clientPhone != null && p.clientPhone!.isNotEmpty ? ' • ${p.clientPhone}' : ''}',
+            ),
             _ReportRow('Assigned Staff', p.assignedStaffName ?? 'Unassigned'),
             _ReportRow(
               'Specs',
-              '${p.pcbSpecs.layers} • ${p.pcbSpecs.dimensionsMm} mm • Qty ${p.pcbSpecs.quantity} (${p.pcbSpecs.urgency})',
+              '${p.pcbSpecs.layers} • ${p.pcbSpecs.dimensionsMm} mm • ${p.pcbSpecs.thicknessMm} mm • ${p.pcbSpecs.surfaceFinish} • ${p.pcbSpecs.solderMask} • Qty ${p.pcbSpecs.quantity} (${p.pcbSpecs.urgency})',
             ),
             _ReportRow(
               'Quote',
@@ -240,11 +254,13 @@ class _StatChip extends StatelessWidget {
 class _ProjectReportCard extends StatelessWidget {
   final PcbProject project;
   final VoidCallback onOpenDetail;
+  final VoidCallback onOpenChat;
   final VoidCallback onShowReport;
 
   const _ProjectReportCard({
     required this.project,
     required this.onOpenDetail,
+    required this.onOpenChat,
     required this.onShowReport,
   });
 
@@ -299,14 +315,20 @@ class _ProjectReportCard extends StatelessWidget {
               style: const TextStyle(fontSize: 11, color: Color(0xFF52525B)),
             ),
             const SizedBox(height: 10),
-            Row(
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
               children: [
                 OutlinedButton.icon(
                   onPressed: onShowReport,
                   icon: const Icon(Icons.assessment_outlined, size: 16),
                   label: const Text('Report'),
                 ),
-                const SizedBox(width: 8),
+                OutlinedButton.icon(
+                  onPressed: onOpenChat,
+                  icon: const Icon(Icons.chat_outlined, size: 16),
+                  label: const Text('Chat'),
+                ),
                 FilledButton(
                   onPressed: onOpenDetail,
                   child: const Text('Open Project'),
