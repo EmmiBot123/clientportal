@@ -30,9 +30,9 @@ import type {
 const turnUrl = process.env.NEXT_PUBLIC_TURN_URL?.trim();
 const turnUrls = turnUrl
   ? turnUrl
-      .split(",")
-      .map((u) => u.trim())
-      .filter(Boolean)
+    .split(",")
+    .map((u) => u.trim())
+    .filter(Boolean)
   : [];
 function logWebRtcSnapError(scope: string, err: unknown) {
   if (!getFirebaseServices()?.auth.currentUser) return;
@@ -49,13 +49,13 @@ export const ICE_SERVERS: RTCConfiguration = {
     { urls: "stun:stun2.l.google.com:19302" },
     ...(turnUrls.length > 0
       ? [
-          { urls: "stun:stun.relay.metered.ca:80" },
-          ...turnUrls.map((url) => ({
-            urls: url,
-            ...(turnUser ? { username: turnUser } : {}),
-            ...(turnPass ? { credential: turnPass } : {}),
-          })),
-        ]
+        { urls: "stun:stun.relay.metered.ca:80" },
+        ...turnUrls.map((url) => ({
+          urls: url,
+          ...(turnUser ? { username: turnUser } : {}),
+          ...(turnPass ? { credential: turnPass } : {}),
+        })),
+      ]
       : []),
   ],
 };
@@ -63,6 +63,13 @@ export const ICE_SERVERS: RTCConfiguration = {
 export function hasTurnConfigured(): boolean {
   return turnUrls.length > 0;
 }
+
+// Cap camera resolution & framerate so relayed TURN video calls stay lightweight on free quotas
+export const VIDEO_MEDIA_CONSTRAINTS: MediaTrackConstraints = {
+  width: { ideal: 640, max: 640 },
+  height: { ideal: 360, max: 360 },
+  frameRate: { ideal: 20, max: 20 },
+};
 
 function makeCallId(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
@@ -77,7 +84,7 @@ export function subscribeIncomingCalls(
 ): Unsubscribe {
   if (!user) {
     cb([]);
-    return () => {};
+    return () => { };
   }
 
   const fb = getFirebaseServices();
@@ -119,7 +126,7 @@ export function subscribeCallSession(
 ): Unsubscribe {
   if (!callId) {
     cb(null);
-    return () => {};
+    return () => { };
   }
 
   const fb = getFirebaseServices();
@@ -296,11 +303,11 @@ export async function endCallSession(
       calls: db.calls.map((c) =>
         c.id === callId
           ? {
-              ...c,
-              status,
-              endedAt: now,
-              ...(durationSec !== undefined ? { durationSec } : {}),
-            }
+            ...c,
+            status,
+            endedAt: now,
+            ...(durationSec !== undefined ? { durationSec } : {}),
+          }
           : c
       ),
     }));
@@ -365,10 +372,10 @@ export async function saveCallRecording(input: {
       calls: db.calls.map((c) =>
         c.id === input.callId
           ? {
-              ...c,
-              recordingUrl,
-              recordingDurationSec: input.durationSec,
-            }
+            ...c,
+            recordingUrl,
+            recordingDurationSec: input.durationSec,
+          }
           : c
       ),
     }));
@@ -389,7 +396,7 @@ export function subscribeProjectCalls(
 ): Unsubscribe {
   if (!projectId || !user) {
     cb([]);
-    return () => {};
+    return () => { };
   }
 
   const fb = getFirebaseServices();
@@ -481,7 +488,7 @@ export function subscribeIceCandidates(
   side: "caller" | "callee",
   onCandidate: (candidate: IceCandidatePayload) => void
 ): Unsubscribe {
-  if (!callId) return () => {};
+  if (!callId) return () => { };
 
   const seen = new Set<string>();
   const fb = getFirebaseServices();
@@ -531,7 +538,7 @@ export function subscribeActiveGroupCalls(
 ): Unsubscribe {
   if (!user) {
     cb([]);
-    return () => {};
+    return () => { };
   }
 
   const fb = getFirebaseServices();
@@ -571,7 +578,7 @@ export function subscribeGroupCallRoom(
 ): Unsubscribe {
   if (!roomId) {
     cb(null);
-    return () => {};
+    return () => { };
   }
 
   const fb = getFirebaseServices();
@@ -684,10 +691,10 @@ export async function joinGroupCallRoom(
       groupCalls: db.groupCalls.map((r) =>
         r.id === roomId
           ? {
-              ...r,
-              activeUids: Array.from(new Set([...r.activeUids, user.uid])),
-              participants: { ...r.participants, [user.uid]: participant },
-            }
+            ...r,
+            activeUids: Array.from(new Set([...r.activeUids, user.uid])),
+            participants: { ...r.participants, [user.uid]: participant },
+          }
           : r
       ),
     }));
@@ -712,12 +719,12 @@ export async function updateGroupParticipantMedia(
       groupCalls: db.groupCalls.map((r) =>
         r.id === roomId && r.participants[uid]
           ? {
-              ...r,
-              participants: {
-                ...r.participants,
-                [uid]: { ...r.participants[uid], ...patch },
-              },
-            }
+            ...r,
+            participants: {
+              ...r.participants,
+              [uid]: { ...r.participants[uid], ...patch },
+            },
+          }
           : r
       ),
     }));
@@ -845,7 +852,7 @@ export function subscribeGroupCallSignals(
   currentUid: string | null,
   onSignal: (signal: GroupCallSignal) => void
 ): Unsubscribe {
-  if (!roomId || !currentUid) return () => {};
+  if (!roomId || !currentUid) return () => { };
 
   const seen = new Set<string>();
   const fb = getFirebaseServices();
@@ -891,7 +898,7 @@ export function subscribeProjectGroupCalls(
 ): Unsubscribe {
   if (!projectId || !user) {
     cb([]);
-    return () => {};
+    return () => { };
   }
 
   const fb = getFirebaseServices();
@@ -914,9 +921,9 @@ export function subscribeProjectGroupCalls(
     user.role === "admin"
       ? query(collection(fb.db, "groupCalls"), where("projectId", "==", projectId))
       : query(
-          collection(fb.db, "groupCalls"),
-          where("invitedUids", "array-contains", user.uid)
-        );
+        collection(fb.db, "groupCalls"),
+        where("invitedUids", "array-contains", user.uid)
+      );
   return onSnapshot(
     q,
     (snap) => {
@@ -979,7 +986,7 @@ export function subscribeInCallMessages(
 ): Unsubscribe {
   if (!sessionId) {
     cb([]);
-    return () => {};
+    return () => { };
   }
 
   const fb = getFirebaseServices();

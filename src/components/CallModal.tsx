@@ -32,6 +32,7 @@ import {
   subscribeIncomingCalls,
   updateCallOffer,
   updateCallScreenShare,
+  VIDEO_MEDIA_CONSTRAINTS,
 } from "@/lib/webrtc";
 import type { AppUser, CallSession, CallType, PcbProject } from "@/types/pcb";
 
@@ -395,7 +396,8 @@ export function CallModal({
       try {
         stream = await navigator.mediaDevices.getUserMedia({
           audio: true,
-          video: outgoingTarget.callType === "video",
+          video:
+            outgoingTarget.callType === "video" ? VIDEO_MEDIA_CONSTRAINTS : false,
         });
       } catch (err) {
         if (outgoingTarget.callType === "video") {
@@ -626,7 +628,7 @@ export function CallModal({
     try {
       stream = await navigator.mediaDevices.getUserMedia({
         audio: true,
-        video: withVideo,
+        video: withVideo ? VIDEO_MEDIA_CONSTRAINTS : false,
       });
     } catch (err) {
       if (withVideo) {
@@ -739,7 +741,9 @@ export function CallModal({
     }
 
     try {
-      const camStream = await navigator.mediaDevices.getUserMedia({ video: true });
+      const camStream = await navigator.mediaDevices.getUserMedia({
+        video: VIDEO_MEDIA_CONSTRAINTS,
+      });
       const newTrack = camStream.getVideoTracks()[0];
       if (!newTrack) return;
       stream.addTrack(newTrack);

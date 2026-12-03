@@ -28,6 +28,7 @@ import {
   subscribeGroupCallRoom,
   subscribeGroupCallSignals,
   updateGroupParticipantMedia,
+  VIDEO_MEDIA_CONSTRAINTS,
 } from "@/lib/webrtc";
 import type {
   AppUser,
@@ -194,7 +195,7 @@ export function GroupCallModal({
     }
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: true,
-      video: callType === "video",
+      video: callType === "video" ? VIDEO_MEDIA_CONSTRAINTS : false,
     });
     localStreamRef.current = stream;
     setCamEnabled(callType === "video");
@@ -506,7 +507,9 @@ export function GroupCallModal({
     }
 
     try {
-      const camStream = await navigator.mediaDevices.getUserMedia({ video: true });
+      const camStream = await navigator.mediaDevices.getUserMedia({
+        video: VIDEO_MEDIA_CONSTRAINTS,
+      });
       const track = camStream.getVideoTracks()[0];
       if (!track) return;
       stream.addTrack(track);
