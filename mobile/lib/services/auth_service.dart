@@ -39,17 +39,11 @@ class AuthService extends ChangeNotifier {
     if (!_isSigningUp) {
       final snap = await userRef.get();
       if (!snap.exists) {
-        final now = DateTime.now().millisecondsSinceEpoch;
-        await userRef.set({
-          'uid': fbUser.uid,
-          'name': fbUser.displayName ??
-              fbUser.email?.split('@').first ??
-              'Client User',
-          'email': fbUser.email ?? '',
-          'role': 'client',
-          'avatarColor': '#059669',
-          'createdAt': now,
-        });
+        await _auth.signOut();
+        _user = null;
+        _loading = false;
+        notifyListeners();
+        return;
       }
     }
 

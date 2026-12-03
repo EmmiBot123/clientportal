@@ -6,32 +6,46 @@ import { PCB_STAGES, type PcbStage, type StageHistoryEntry } from "@/types/pcb";
 
 interface StageTimelineProps {
   currentStage: PcbStage;
+  stages?: string[];
   history: StageHistoryEntry[];
 }
 
-export function getStageProgressPercent(stage: PcbStage): number {
-  const idx = PCB_STAGES.indexOf(stage);
-  if (idx === -1) return 0;
-  return Math.round(((idx + 1) / PCB_STAGES.length) * 100);
+export function getStageProgressPercent(
+  stage: PcbStage,
+  customStages?: string[]
+): number {
+  const list =
+    customStages && customStages.length > 0 ? customStages : [...PCB_STAGES];
+  const idx = list.indexOf(stage);
+  if (idx === -1) return 10;
+  return Math.round(((idx + 1) / list.length) * 100);
 }
 
-export function StageTimeline({ currentStage, history }: StageTimelineProps) {
-  const currentIdx = PCB_STAGES.indexOf(currentStage);
-  const percent = getStageProgressPercent(currentStage);
+export function StageTimeline({
+  currentStage,
+  stages,
+  history,
+}: StageTimelineProps) {
+  const stageList =
+    stages && stages.length > 0 ? stages : [...PCB_STAGES];
+  const rawIdx = stageList.indexOf(currentStage);
+  const currentIdx = rawIdx >= 0 ? rawIdx : 0;
+  const percent = getStageProgressPercent(currentStage, stageList);
+  const lastStage = stageList[stageList.length - 1];
 
   return (
     <div className="space-y-5">
       <div className="rounded-xl border border-[var(--border-col)] bg-[var(--card-muted)]/40 p-3.5">
         <div className="flex items-center justify-between gap-2 text-xs font-semibold">
           <span>
-            Stage {currentIdx + 1} of {PCB_STAGES.length}:{" "}
+            Stage {currentIdx + 1} of {stageList.length}:{" "}
             <span className="text-emerald-500">{currentStage}</span>
           </span>
           <span className="font-mono text-emerald-500">{percent}%</span>
         </div>
         <progress
           value={currentIdx + 1}
-          max={PCB_STAGES.length}
+          max={stageList.length}
           aria-label={`Project completion ${percent}%`}
           className="mt-2 h-2.5 w-full overflow-hidden rounded-full"
         />
@@ -39,10 +53,11 @@ export function StageTimeline({ currentStage, history }: StageTimelineProps) {
 
       <div aria-label="Project progress stages">
         <ol className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-          {PCB_STAGES.map((stage, idx) => {
+          {stageList.map((stage, idx) => {
             const isDone =
-              idx < currentIdx || (idx === currentIdx && currentStage === "Completed");
-            const isCurrent = idx === currentIdx && currentStage !== "Completed";
+              idx < currentIdx ||
+              (idx === currentIdx && currentStage === lastStage && currentStage === "Completed");
+            const isCurrent = idx === currentIdx && !isDone;
             const matchedEntry = [...history]
               .reverse()
               .find((entry) => entry.stage === stage);

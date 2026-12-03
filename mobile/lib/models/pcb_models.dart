@@ -10,10 +10,13 @@ const List<String> kPcbStages = [
   'Completed',
 ];
 
-int stageProgressPercent(String stage) {
-  final idx = kPcbStages.indexOf(stage);
+int stageProgressPercent(String stage, [List<String>? customStages]) {
+  final list = (customStages != null && customStages.isNotEmpty)
+      ? customStages
+      : kPcbStages;
+  final idx = list.indexOf(stage);
   if (idx < 0) return 10;
-  return (((idx + 1) / kPcbStages.length) * 100).round();
+  return (((idx + 1) / list.length) * 100).round();
 }
 
 class AppUser {
@@ -249,6 +252,7 @@ class PcbProject {
   final String? clientPhone;
   final PcbSpecs pcbSpecs;
   final String stage;
+  final List<String> customStages;
   final String? assignedStaffId;
   final String? assignedStaffName;
   final List<StageHistoryEntry> stageHistory;
@@ -271,6 +275,7 @@ class PcbProject {
     this.clientPhone,
     required this.pcbSpecs,
     required this.stage,
+    this.customStages = const [],
     this.assignedStaffId,
     this.assignedStaffName,
     required this.stageHistory,
@@ -298,6 +303,8 @@ class PcbProject {
       clientPhone: map['clientPhone'] as String?,
       pcbSpecs: PcbSpecs.fromMap(map['pcbSpecs'] as Map<String, dynamic>?),
       stage: (map['stage'] as String?) ?? 'Request Submitted',
+      customStages:
+          ((map['customStages'] as List<dynamic>?) ?? const []).cast<String>(),
       assignedStaffId: map['assignedStaffId'] as String?,
       assignedStaffName: map['assignedStaffName'] as String?,
       stageHistory: rawHistory

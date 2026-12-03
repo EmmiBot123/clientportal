@@ -161,9 +161,9 @@ class _HomeShellState extends State<HomeShell> {
           ),
         ],
       ),
-      floatingActionButton: widget.user.role == 'client'
+      floatingActionButton: isAdmin
           ? FloatingActionButton.extended(
-              onPressed: () => _openNewProjectSheet(),
+              onPressed: () => _openAdminNewProjectSheet(allUsers),
               icon: const Icon(Icons.add),
               label: const Text('New Project'),
             )
@@ -229,7 +229,7 @@ class _HomeShellState extends State<HomeShell> {
                       itemCount: filtered.length,
                       itemBuilder: (_, i) {
                         final p = filtered[i];
-                        final pct = stageProgressPercent(p.stage);
+                        final pct = stageProgressPercent(p.stage, p.customStages);
                         return Card(
                           margin: const EdgeInsets.only(bottom: 10),
                           child: InkWell(
@@ -241,9 +241,6 @@ class _HomeShellState extends State<HomeShell> {
                                   initialProject: p,
                                   currentUser: widget.user,
                                   allUsers: allUsers,
-                                  onReorder: widget.user.role == 'client'
-                                      ? () => _openNewProjectSheet(template: p)
-                                      : null,
                                 ),
                               ),
                             ),
@@ -327,8 +324,8 @@ class _HomeShellState extends State<HomeShell> {
       children: [
         FilledButton.icon(
           icon: const Icon(Icons.person_add_outlined),
-          label: const Text('Create Staff Account'),
-          onPressed: () => _openCreateStaffSheet(),
+          label: const Text('Create User Account (Client / Staff)'),
+          onPressed: () => _openCreateUserSheet(),
         ),
         const SizedBox(height: 12),
         for (final u in allUsers)
@@ -398,93 +395,140 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
-  Future<void> _openNewProjectSheet({PcbProject? template}) async {
-    final titleCtrl = TextEditingController(
-      text: template != null ? '${template.title} (Reorder)' : '',
-    );
-    final descCtrl = TextEditingController(text: template?.description ?? '');
-    final dimCtrl = TextEditingController(
-      text: template?.pcbSpecs.dimensionsMm ?? '100x80',
-    );
-    final qtyCtrl = TextEditingController(
-      text: (template?.pcbSpecs.quantity ?? 10).toString(),
-    );
+  Future<void> _openAdminNewProjectSheet(List<AppUser> allUsers) async {
+    final clients = allUsers.where((u) => u.role == 'client').toList();
+    final staffList = allUsers.where((u) => u.role == 'staff').toList();
+    String? selectedClientUid = clients.isNotEmpty ? clients.first.uid : null;
+    String? selectedStaffUid = staffList.isNotEmpty ? staffList.first.uid : null;
+    final titleCtrl = TextEditingController();
+    final descCtrl = TextEditingController();
+    final dimCtrl = TextEditingController(text: '100x80');
+    final qtyCtrl = TextEditingController(text: '10');
 
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.fromLTRB(
-          16,
-          16,
-          16,
-          MediaQuery.of(ctx).viewInsets.bottom + 16,
-        ),
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                'New Project',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: titleCtrl,
-                decoration: const InputDecoration(labelText: 'Project Title'),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: descCtrl,
-                maxLines: 3,
-                decoration: const InputDecoration(labelText: 'Description / Notes'),
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: dimCtrl,
-                      decoration: const InputDecoration(labelText: 'Dimensions (mm)'),
-                    ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            16,
+            16,
+            16,
+            MediaQuery.of(ctx).viewInsets.bottom + 16,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'Create New Project',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  initialValue: selectedClientUid,
+                  decoration: const InputDecoration(labelText: 'Select Client'),
+                  items: clients
+                      .map(
+                        (c) => DropdownMenuItem(
+                          value: c.uid,
+                          child: Text('${c.name} (${c.email})'),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (v) => setSheetState(() => selectedClientUid = v),
+                ),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<String?>(
+                  initialValue: selectedStaffUid,
+                  decoration: const InputDecoration(
+                    labelText: 'Assign Staff Engineer',
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: TextField(
-                      controller: qtyCtrl,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(labelText: 'Quantity'),
+                  items: [
+                    const DropdownMenuItem<String?>(
+                      value: null,
+                      child: Text('Unassigned'),
                     ),
+                    ...staffList.map(
+                      (s) => DropdownMenuItem<String?>(
+                        value: s.uid,
+                        child: Text(s.name),
+                      ),
+                    ),
+                  ],
+                  onChanged: (v) => setSheetState(() => selectedStaffUid = v),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: titleCtrl,
+                  decoration: const InputDecoration(labelText: 'Project Title'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: descCtrl,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    labelText: 'Description / Notes',
                   ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              FilledButton(
-                onPressed: () async {
-                  if (titleCtrl.text.trim().isEmpty) return;
-                  await _pcb.createProject(
-                    client: widget.user,
-                    title: titleCtrl.text,
-                    description: descCtrl.text,
-                    specs: PcbSpecs(
-                      layers: template?.pcbSpecs.layers ?? '4 Layers (2oz Copper)',
-                      dimensionsMm: dimCtrl.text.trim(),
-                      thicknessMm: template?.pcbSpecs.thicknessMm ?? '1.6 mm',
-                      surfaceFinish:
-                          template?.pcbSpecs.surfaceFinish ?? 'ENIG (Gold)',
-                      solderMask:
-                          template?.pcbSpecs.solderMask ?? 'Aron Emerald Green',
-                      quantity: int.tryParse(qtyCtrl.text) ?? 10,
-                      urgency: template?.pcbSpecs.urgency ?? 'Standard',
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: dimCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Dimensions (mm)',
+                        ),
+                      ),
                     ),
-                  );
-                  if (ctx.mounted) Navigator.pop(ctx);
-                },
-                child: const Text('Create Project'),
-              ),
-            ],
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        controller: qtyCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(labelText: 'Quantity'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                FilledButton(
+                  onPressed: () async {
+                    if (selectedClientUid == null ||
+                        titleCtrl.text.trim().isEmpty) {
+                      return;
+                    }
+                    final client = clients.firstWhere(
+                      (c) => c.uid == selectedClientUid,
+                    );
+                    final staff = selectedStaffUid != null
+                        ? staffList.firstWhere((s) => s.uid == selectedStaffUid)
+                        : null;
+                    await _pcb.createProjectByAdmin(
+                      client: client,
+                      staff: staff,
+                      adminName: widget.user.name,
+                      title: titleCtrl.text,
+                      description: descCtrl.text,
+                      specs: PcbSpecs(
+                        layers: '4 Layers (2oz Copper)',
+                        dimensionsMm: dimCtrl.text.trim(),
+                        thicknessMm: '1.6 mm',
+                        surfaceFinish: 'ENIG (Gold)',
+                        solderMask: 'Aron Emerald Green',
+                        quantity: int.tryParse(qtyCtrl.text) ?? 10,
+                        urgency: 'Standard',
+                      ),
+                    );
+                    if (ctx.mounted) Navigator.pop(ctx);
+                  },
+                  child: const Text('Create Project'),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -524,65 +568,83 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
-  Future<void> _openCreateStaffSheet() async {
+  Future<void> _openCreateUserSheet() async {
+    String role = 'client';
     final nameCtrl = TextEditingController();
     final emailCtrl = TextEditingController();
-    final pwdCtrl = TextEditingController(text: 'AronStaff#2026');
+    final pwdCtrl = TextEditingController(text: 'AronUser#2026');
     final specCtrl = TextEditingController();
 
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.fromLTRB(
-          16,
-          16,
-          16,
-          MediaQuery.of(ctx).viewInsets.bottom + 16,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              'Create Staff Account',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: nameCtrl,
-              decoration: const InputDecoration(labelText: 'Full Name'),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: emailCtrl,
-              decoration: const InputDecoration(labelText: 'Email'),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: specCtrl,
-              decoration: const InputDecoration(labelText: 'Specialty'),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: pwdCtrl,
-              decoration: const InputDecoration(labelText: 'Temp Password'),
-            ),
-            const SizedBox(height: 12),
-            FilledButton(
-              onPressed: () async {
-                await _pcb.createStaffAccountByAdmin(
-                  name: nameCtrl.text,
-                  email: emailCtrl.text,
-                  tempPassword: pwdCtrl.text,
-                  specialty: specCtrl.text,
-                );
-                if (ctx.mounted) Navigator.pop(ctx);
-              },
-              child: const Text('Create Staff'),
-            ),
-          ],
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            16,
+            16,
+            16,
+            MediaQuery.of(ctx).viewInsets.bottom + 16,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Create User Account',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                initialValue: role,
+                decoration: const InputDecoration(labelText: 'Role'),
+                items: const [
+                  DropdownMenuItem(value: 'client', child: Text('Client')),
+                  DropdownMenuItem(value: 'staff', child: Text('Staff Engineer')),
+                ],
+                onChanged: (v) {
+                  if (v != null) setSheetState(() => role = v);
+                },
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: nameCtrl,
+                decoration: const InputDecoration(labelText: 'Full Name'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: emailCtrl,
+                decoration: const InputDecoration(labelText: 'Email'),
+              ),
+              if (role == 'staff') ...[
+                const SizedBox(height: 8),
+                TextField(
+                  controller: specCtrl,
+                  decoration: const InputDecoration(labelText: 'Specialty'),
+                ),
+              ],
+              const SizedBox(height: 8),
+              TextField(
+                controller: pwdCtrl,
+                decoration: const InputDecoration(labelText: 'Temp Password'),
+              ),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: () async {
+                  await _pcb.createUserAccountByAdmin(
+                    name: nameCtrl.text,
+                    email: emailCtrl.text,
+                    role: role,
+                    tempPassword: pwdCtrl.text,
+                    specialty: specCtrl.text,
+                  );
+                  if (ctx.mounted) Navigator.pop(ctx);
+                },
+                child: Text(role == 'staff' ? 'Create Staff' : 'Create Client'),
+              ),
+            ],
+          ),
         ),
       ),
     );

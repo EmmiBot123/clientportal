@@ -9,7 +9,7 @@ export const PCB_STAGES = [
   "Completed",
 ] as const;
 
-export type PcbStage = (typeof PCB_STAGES)[number];
+export type PcbStage = string;
 
 export type UserAvailability = "available" | "in_call" | "busy";
 
@@ -78,6 +78,7 @@ export interface PcbProject {
   pcbSpecs: PcbSpecs;
   attachments: ProjectAttachment[];
   stage: PcbStage;
+  customStages?: string[];
   assignedStaffId: string | null;
   assignedStaffName: string | null;
   stageHistory: StageHistoryEntry[];

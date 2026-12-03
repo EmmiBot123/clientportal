@@ -12,23 +12,18 @@ class AuthScreen extends StatefulWidget {
 }
 
 class _AuthScreenState extends State<AuthScreen> {
-  bool _isSignUp = false;
   bool _submitting = false;
   bool _obscure = true;
   String? _error;
   String? _notice;
 
   final _formKey = GlobalKey<FormState>();
-  final _nameCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
-  final _phoneCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
 
   @override
   void dispose() {
-    _nameCtrl.dispose();
     _emailCtrl.dispose();
-    _phoneCtrl.dispose();
     _passwordCtrl.dispose();
     super.dispose();
   }
@@ -41,19 +36,10 @@ class _AuthScreenState extends State<AuthScreen> {
       _notice = null;
     });
     try {
-      if (_isSignUp) {
-        await widget.auth.signUpWithEmail(
-          name: _nameCtrl.text,
-          email: _emailCtrl.text,
-          password: _passwordCtrl.text,
-          phone: _phoneCtrl.text,
-        );
-      } else {
-        await widget.auth.signInWithEmail(
-          _emailCtrl.text,
-          _passwordCtrl.text,
-        );
-      }
+      await widget.auth.signInWithEmail(
+        _emailCtrl.text,
+        _passwordCtrl.text,
+      );
     } catch (e) {
       if (mounted) {
         setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
@@ -76,9 +62,7 @@ class _AuthScreenState extends State<AuthScreen> {
     try {
       await widget.auth.sendPasswordReset(email);
       if (mounted) {
-        setState(
-          () => _notice = 'Password reset email sent to $email.',
-        );
+        setState(() => _notice = 'Password reset email sent to $email.');
       }
     } catch (e) {
       if (mounted) {
@@ -130,36 +114,16 @@ class _AuthScreenState extends State<AuthScreen> {
                           ],
                         ),
                         const SizedBox(height: 18),
-                        SegmentedButton<bool>(
-                          segments: const [
-                            ButtonSegment(value: false, label: Text('Sign In')),
-                            ButtonSegment(
-                              value: true,
-                              label: Text('Create Account'),
-                            ),
-                          ],
-                          selected: {_isSignUp},
-                          onSelectionChanged: (s) {
-                            setState(() {
-                              _isSignUp = s.first;
-                              _error = null;
-                              _notice = null;
-                            });
-                          },
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          _isSignUp
-                              ? 'Create Client Account'
-                              : 'Sign in to your portal',
-                          style: const TextStyle(
+                        const Text(
+                          'Sign in to your portal',
+                          style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
                         const SizedBox(height: 4),
                         const Text(
-                          'Automatically opens your Client, Staff, or Admin dashboard.',
+                          'Accounts are created by Aronlabz Admin. Sign in to open your dashboard.',
                           style: TextStyle(
                             fontSize: 12,
                             color: Color(0xFF52525B),
@@ -202,38 +166,15 @@ class _AuthScreenState extends State<AuthScreen> {
                           ),
                           const SizedBox(height: 12),
                         ],
-                        if (_isSignUp) ...[
-                          TextFormField(
-                            controller: _nameCtrl,
-                            decoration: const InputDecoration(
-                              labelText: 'Full Name',
-                            ),
-                            validator: (v) => (v == null || v.trim().isEmpty)
-                                ? 'Enter your name'
-                                : null,
-                          ),
-                          const SizedBox(height: 12),
-                        ],
                         TextFormField(
                           controller: _emailCtrl,
                           keyboardType: TextInputType.emailAddress,
                           decoration: const InputDecoration(labelText: 'Email'),
-                          validator: (v) =>
-                              (v == null || !v.contains('@'))
-                                  ? 'Enter a valid email'
-                                  : null,
+                          validator: (v) => (v == null || !v.contains('@'))
+                              ? 'Enter a valid email'
+                              : null,
                         ),
                         const SizedBox(height: 12),
-                        if (_isSignUp) ...[
-                          TextFormField(
-                            controller: _phoneCtrl,
-                            keyboardType: TextInputType.phone,
-                            decoration: const InputDecoration(
-                              labelText: 'Phone (optional)',
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                        ],
                         TextFormField(
                           controller: _passwordCtrl,
                           obscureText: _obscure,
@@ -253,22 +194,17 @@ class _AuthScreenState extends State<AuthScreen> {
                               ? 'Password must be at least 8 characters'
                               : null,
                         ),
-                        if (!_isSignUp)
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: TextButton(
-                              onPressed: _resetPassword,
-                              child: const Text('Forgot password?'),
-                            ),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            onPressed: _resetPassword,
+                            child: const Text('Forgot password?'),
                           ),
+                        ),
                         const SizedBox(height: 8),
                         FilledButton(
                           onPressed: _submitting ? null : _submit,
-                          child: Text(
-                            _submitting
-                                ? 'Please wait...'
-                                : (_isSignUp ? 'Create Account' : 'Sign In'),
-                          ),
+                          child: Text(_submitting ? 'Please wait...' : 'Sign In'),
                         ),
                       ],
                     ),

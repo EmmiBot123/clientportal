@@ -32,26 +32,28 @@ import {
   getFirebaseServices,
   isFirebaseConfigured,
 } from "@/lib/firebase";
-import type {
-  AppNotification,
-  AppUser,
-  CallType,
-  DfmChecklistItem,
-  ImageAnnotation,
-  MeetingStatus,
-  NotificationType,
-  PcbProject,
-  PcbSpecs,
-  PcbStage,
-  ProjectAttachment,
-  ProjectImage,
-  ProjectMeeting,
-  ProjectMessage,
-  QuoteStatus,
-  ReplyPreview,
-  ShippingInfo,
-  UserAvailability,
-  UserRole,
+import {
+  PCB_STAGES,
+  type AppNotification,
+  type AppUser,
+  type CallType,
+  type DfmChecklistItem,
+  type ImageAnnotation,
+  type MeetingStatus,
+  type NotificationType,
+  type PcbProject,
+  type PcbSpecs,
+  type PcbStage,
+  type ProjectAttachment,
+  type ProjectImage,
+  type ProjectMeeting,
+  type ProjectMessage,
+  type QuoteStatus,
+  type ReplyPreview,
+  type ShippingInfo,
+  type StageHistoryEntry,
+  type UserAvailability,
+  type UserRole,
 } from "@/types/pcb";
 
 function makeId(prefix: string): string {
@@ -975,32 +977,49 @@ export function addDemoStaffMember(input: {
   return newStaff;
 }
 
-export async function createStaffAccountByAdmin(input: {
+export async function createUserAccountByAdmin(input: {
   name: string;
   email: string;
-  specialty: string;
+  role: "client" | "staff";
+  specialty?: string;
+  phone?: string;
   tempPassword: string;
   sendSetupEmail: boolean;
 }): Promise<{
   uid: string;
   email: string;
+  role: "client" | "staff";
   tempPassword: string;
   setupEmailSent: boolean;
 }> {
   const cleanName = input.name.trim();
   const cleanEmail = input.email.trim();
-  const cleanSpecialty = input.specialty.trim() || "PCB Design & Assembly";
+  const cleanSpecialty =
+    input.role === "staff"
+      ? input.specialty?.trim() || "PCB Design & Assembly"
+      : undefined;
 
   const fb = getFirebaseServices();
   if (!fb) {
-    const created = addDemoStaffMember({
+    const uid = `demo-${input.role}-${Date.now().toString(36)}`;
+    const newUser: AppUser = {
+      uid,
       name: cleanName,
       email: cleanEmail,
-      specialty: cleanSpecialty,
-    });
+      role: input.role,
+      ...(cleanSpecialty ? { specialty: cleanSpecialty } : {}),
+      ...(input.phone?.trim() ? { phone: input.phone.trim() } : {}),
+      avatarColor: input.role === "staff" ? "#2563eb" : "#059669",
+      createdAt: Date.now(),
+    };
+    writeDemoDb((db) => ({
+      ...db,
+      users: [...db.users, newUser],
+    }));
     return {
-      uid: created.uid,
-      email: created.email,
+      uid,
+      email: cleanEmail,
+      role: input.role,
       tempPassword: input.tempPassword,
       setupEmailSent: false,
     };
@@ -1009,7 +1028,7 @@ export async function createStaffAccountByAdmin(input: {
   // Secondary Firebase app lets Admin create a new Auth account without signing out
   const secondaryApp = initializeApp(
     getFirebaseConfigObject(),
-    `staff-creator-${Date.now()}`
+    `user-creator-${Date.now()}`
   );
   const secondaryAuth = getAuth(secondaryApp);
   let setupEmailSent = false;
@@ -1031,30 +1050,181 @@ export async function createStaffAccountByAdmin(input: {
       }
     }
 
-    const staffProfile: AppUser = {
+    const profile: AppUser = {
       uid: cred.user.uid,
       name: cleanName,
       email: cleanEmail,
-      role: "staff",
-      specialty: cleanSpecialty,
+      role: input.role,
+      ...(cleanSpecialty ? { specialty: cleanSpecialty } : {}),
+      ...(input.phone?.trim() ? { phone: input.phone.trim() } : {}),
       mustChangePassword: true,
-      avatarColor: "#2563eb",
+      avatarColor: input.role === "staff" ? "#2563eb" : "#059669",
       createdAt: Date.now(),
     };
 
-    // Write using primary Admin Firestore session so Admin role rules authorize role: 'staff'
-    await setDoc(doc(fb.db, "users", cred.user.uid), staffProfile);
+    await setDoc(doc(fb.db, "users", cred.user.uid), profile);
 
     await firebaseSignOut(secondaryAuth);
     return {
       uid: cred.user.uid,
       email: cleanEmail,
+      role: input.role,
       tempPassword: input.tempPassword,
       setupEmailSent,
     };
   } finally {
     await deleteApp(secondaryApp);
   }
+}
+
+export async function createStaffAccountByAdmin(input: {
+  name: string;
+  email: string;
+  specialty: string;
+  tempPassword: string;
+  sendSetupEmail: boolean;
+}) {
+  return createUserAccountByAdmin({ ...input, role: "staff" });
+}
+
+export async function createProjectByAdmin(input: {
+  client: AppUser;
+  staff?: AppUser | null;
+  adminName: string;
+  title: string;
+  description: string;
+  pcbSpecs: PcbSpecs;
+  customStages?: string[];
+}): Promise<string> {
+  const now = Date.now();
+  const stagesList =
+    input.customStages && input.customStages.length > 0
+      ? input.customStages
+      : [...PCB_STAGES];
+  const initialStage =
+    input.staff && stagesList.length > 1 && stagesList[0] === "Request Submitted"
+      ? stagesList[1]
+      : stagesList[0];
+
+  const history: StageHistoryEntry[] = [
+    {
+      stage: initialStage,
+      note: input.staff
+        ? `Project created by ${input.adminName} and assigned to ${input.staff.name}.`
+        : `Project created by ${input.adminName}.`,
+      updatedBy: input.adminName,
+      updatedAt: now,
+    },
+  ];
+
+  const fb = getFirebaseServices();
+  if (!fb) {
+    const id = makeId("pcb");
+    const created: PcbProject = {
+      id,
+      title: input.title.trim(),
+      description: input.description.trim(),
+      clientId: input.client.uid,
+      clientName: input.client.name,
+      clientEmail: input.client.email,
+      ...(input.client.phone ? { clientPhone: input.client.phone } : {}),
+      pcbSpecs: input.pcbSpecs,
+      attachments: [],
+      stage: initialStage,
+      customStages: stagesList,
+      assignedStaffId: input.staff?.uid || null,
+      assignedStaffName: input.staff?.name || null,
+      stageHistory: history,
+      createdAt: now,
+      updatedAt: now,
+    };
+    writeDemoDb((db) => ({
+      ...db,
+      projects: [created, ...db.projects],
+    }));
+    return id;
+  }
+
+  const ref = doc(collection(fb.db, "projects"));
+  const projectData: Omit<PcbProject, "id"> = {
+    title: input.title.trim(),
+    description: input.description.trim(),
+    clientId: input.client.uid,
+    clientName: input.client.name,
+    clientEmail: input.client.email,
+    ...(input.client.phone ? { clientPhone: input.client.phone } : {}),
+    pcbSpecs: input.pcbSpecs,
+    attachments: [],
+    stage: initialStage,
+    customStages: stagesList,
+    assignedStaffId: input.staff?.uid || null,
+    assignedStaffName: input.staff?.name || null,
+    stageHistory: history,
+    createdAt: now,
+    updatedAt: now,
+  };
+  await setDoc(ref, projectData);
+
+  await addDoc(collection(fb.db, "notifications"), {
+    recipientRole: "client" as UserRole,
+    recipientUid: input.client.uid,
+    projectId: ref.id,
+    projectTitle: projectData.title,
+    title: `New Project Created: ${projectData.title}`,
+    body: input.staff
+      ? `${input.adminName} created "${projectData.title}" and assigned ${input.staff.name}.`
+      : `${input.adminName} created "${projectData.title}" for your account.`,
+    type: "assigned" as NotificationType,
+    read: false,
+    createdAt: now,
+  });
+
+  if (input.staff) {
+    await addDoc(collection(fb.db, "notifications"), {
+      recipientRole: "staff" as UserRole,
+      recipientUid: input.staff.uid,
+      projectId: ref.id,
+      projectTitle: projectData.title,
+      title: `Project Assigned: ${projectData.title}`,
+      body: `${input.adminName} assigned "${projectData.title}" to you.`,
+      type: "assigned" as NotificationType,
+      read: false,
+      createdAt: now,
+    });
+  }
+
+  return ref.id;
+}
+
+export async function updateProjectStagesList(input: {
+  project: PcbProject;
+  stages: string[];
+}): Promise<void> {
+  const cleaned = input.stages.map((s) => s.trim()).filter(Boolean);
+  if (cleaned.length === 0) return;
+  const now = Date.now();
+  const nextStage = cleaned.includes(input.project.stage)
+    ? input.project.stage
+    : cleaned[0];
+
+  const fb = getFirebaseServices();
+  if (!fb) {
+    writeDemoDb((db) => ({
+      ...db,
+      projects: db.projects.map((p) =>
+        p.id === input.project.id
+          ? { ...p, customStages: cleaned, stage: nextStage, updatedAt: now }
+          : p
+      ),
+    }));
+    return;
+  }
+
+  await updateDoc(doc(fb.db, "projects", input.project.id), {
+    customStages: cleaned,
+    stage: nextStage,
+    updatedAt: now,
+  });
 }
 
 export async function sendStaffPasswordSetupEmail(email: string): Promise<void> {

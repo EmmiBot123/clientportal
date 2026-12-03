@@ -11,6 +11,7 @@ import {
   Eye,
   Mail,
   Phone,
+  Plus,
   RefreshCw,
   Search,
   ShieldAlert,
@@ -38,7 +39,8 @@ import { useAuth } from "@/context/AuthContext";
 import { getDashboardRoute } from "@/lib/role-routing";
 import {
   assignStaffToProject,
-  createStaffAccountByAdmin,
+  createProjectByAdmin,
+  createUserAccountByAdmin,
   deleteProjectByAdmin,
   deleteUserAccountByAdmin,
   markNotificationRead,
@@ -95,10 +97,23 @@ export default function AdminDashboardPage() {
   const [savingQuote, setSavingQuote] = useState(false);
   const [newStaffName, setNewStaffName] = useState("");
   const [newStaffEmail, setNewStaffEmail] = useState("");
+  const [newUserRole, setNewUserRole] = useState<"client" | "staff">("client");
   const [newStaffSpec, setNewStaffSpec] = useState("");
-  const [newStaffTempPwd, setNewStaffTempPwd] = useState("AronStaff#2026");
+  const [newStaffTempPwd, setNewStaffTempPwd] = useState("AronUser#2026");
   const [sendSetupLink, setSendSetupLink] = useState(true);
   const [creatingStaff, setCreatingStaff] = useState(false);
+
+  // Admin Create Project modal state
+  const [showNewProjModal, setShowNewProjModal] = useState(false);
+  const [npClientUid, setNpClientUid] = useState("");
+  const [npStaffUid, setNpStaffUid] = useState("");
+  const [npTitle, setNpTitle] = useState("");
+  const [npDesc, setNpDesc] = useState("");
+  const [npLayers, setNpLayers] = useState("4 Layers (2oz Copper)");
+  const [npDim, setNpDim] = useState("100x80");
+  const [npQty, setNpQty] = useState("10");
+  const [npUrgency, setNpUrgency] = useState<"Standard" | "Express">("Standard");
+  const [creatingProj, setCreatingProj] = useState(false);
   const [staffFeedback, setStaffFeedback] = useState<string | null>(null);
   const [staffError, setStaffError] = useState<string | null>(null);
   const [createdCreds, setCreatedCreds] = useState<{
@@ -275,10 +290,23 @@ export default function AdminDashboardPage() {
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => setShowTeamCall(true)}
+              onClick={() => {
+                const firstClient = allUsers.find((u) => u.role === "client");
+                setNpClientUid(firstClient?.uid || "");
+                setNpStaffUid(staffList[0]?.uid || "");
+                setShowNewProjModal(true);
+              }}
               className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-700"
             >
-              <Users className="h-4 w-4" aria-hidden="true" />
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              New Project
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowTeamCall(true)}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--border-col)] bg-[var(--card)] px-4 text-xs font-semibold hover:bg-[var(--card-muted)]"
+            >
+              <Users className="h-4 w-4 text-emerald-500" aria-hidden="true" />
               Call / Group Call
             </button>
             <button
@@ -640,7 +668,7 @@ export default function AdminDashboardPage() {
                 Team &amp; Role Management ({allUsers.length})
               </h2>
           <p className="mt-1 text-xs text-[var(--fg-muted)]">
-            Create Staff Engineer accounts with a temporary password (forced change on first login) and/or send them an email setup link.
+            Create Client or Staff accounts with a temporary password (forced change on first login) and/or send an email setup link.
           </p>
 
           <form
@@ -655,9 +683,10 @@ export default function AdminDashboardPage() {
               setStaffFeedback(null);
               setCreatedCreds(null);
               try {
-                const res = await createStaffAccountByAdmin({
+                const res = await createUserAccountByAdmin({
                   name: newStaffName,
                   email: newStaffEmail,
+                  role: newUserRole,
                   specialty: newStaffSpec,
                   tempPassword: newStaffTempPwd,
                   sendSetupEmail: sendSetupLink,
@@ -668,7 +697,7 @@ export default function AdminDashboardPage() {
                   setupEmailSent: res.setupEmailSent,
                 });
                 setStaffFeedback(
-                  `Staff account created for ${newStaffName.trim()}${
+                  `${newUserRole === "staff" ? "Staff" : "Client"} account created for ${newStaffName.trim()}${
                     res.setupEmailSent
                       ? " and a password setup email link was sent!"
                       : "!"
@@ -679,7 +708,7 @@ export default function AdminDashboardPage() {
                 setNewStaffSpec("");
               } catch (err) {
                 setStaffError(
-                  err instanceof Error ? err.message : "Failed to create staff account."
+                  err instanceof Error ? err.message : "Failed to create account."
                 );
               } finally {
                 setCreatingStaff(false);
@@ -687,12 +716,21 @@ export default function AdminDashboardPage() {
             }}
             className="mt-4 space-y-3 rounded-xl border border-[var(--border-col)] bg-[var(--card-muted)]/30 p-4"
           >
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+              <select
+                aria-label="New account role"
+                value={newUserRole}
+                onChange={(e) => setNewUserRole(e.target.value as "client" | "staff")}
+                className="aron-select !min-h-[42px] text-xs font-semibold"
+              >
+                <option value="client">Role: Client</option>
+                <option value="staff">Role: Staff</option>
+              </select>
               <input
                 type="text"
                 required
-                aria-label="New staff name"
-                placeholder="Staff Full Name"
+                aria-label="New user name"
+                placeholder="Full Name"
                 value={newStaffName}
                 onChange={(e) => setNewStaffName(e.target.value)}
                 className="aron-input !min-h-[42px] text-xs"
@@ -700,8 +738,8 @@ export default function AdminDashboardPage() {
               <input
                 type="email"
                 required
-                aria-label="New staff email"
-                placeholder="staff@aronlabz.com"
+                aria-label="New user email"
+                placeholder="user@company.com"
                 value={newStaffEmail}
                 onChange={(e) => setNewStaffEmail(e.target.value)}
                 className="aron-input !min-h-[42px] text-xs"
@@ -1229,6 +1267,7 @@ export default function AdminDashboardPage() {
 
             <StageTimeline
               currentStage={inspectProject.stage}
+              stages={inspectProject.customStages}
               history={inspectProject.stageHistory}
             />
             <DfmChecklistCard
@@ -1275,6 +1314,159 @@ export default function AdminDashboardPage() {
             </div>
           </div>
         ) : null}
+      </ModalDialog>
+
+      <ModalDialog
+        open={showNewProjModal}
+        onClose={() => setShowNewProjModal(false)}
+        title="Create New Project"
+        subtitle="Select the Client and optional Staff Engineer for this project."
+        maxWidthClass="w-full max-w-lg"
+      >
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!user) return;
+            const clientObj = allUsers.find((u) => u.uid === npClientUid);
+            if (!clientObj || !npTitle.trim()) return;
+            const staffObj = staffList.find((s) => s.uid === npStaffUid) || null;
+            setCreatingProj(true);
+            try {
+              await createProjectByAdmin({
+                client: clientObj,
+                staff: staffObj,
+                adminName: user.name,
+                title: npTitle,
+                description: npDesc,
+                pcbSpecs: {
+                  layers: npLayers,
+                  dimensionsMm: npDim.trim() || "100x80",
+                  thicknessMm: "1.6 mm",
+                  surfaceFinish: "ENIG (Gold)",
+                  solderMask: "Aron Emerald Green",
+                  quantity: Math.max(1, Number(npQty) || 10),
+                  urgency: npUrgency,
+                },
+              });
+              setNpTitle("");
+              setNpDesc("");
+              setShowNewProjModal(false);
+            } finally {
+              setCreatingProj(false);
+            }
+          }}
+          className="space-y-3"
+        >
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-semibold">Client *</label>
+              <select
+                required
+                value={npClientUid}
+                onChange={(e) => setNpClientUid(e.target.value)}
+                className="aron-select text-xs"
+              >
+                <option value="">Select Client...</option>
+                {allUsers
+                  .filter((u) => u.role === "client")
+                  .map((c) => (
+                    <option key={c.uid} value={c.uid}>
+                      {c.name} ({c.email})
+                    </option>
+                  ))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold">
+                Assign Staff Engineer
+              </label>
+              <select
+                value={npStaffUid}
+                onChange={(e) => setNpStaffUid(e.target.value)}
+                className="aron-select text-xs"
+              >
+                <option value="">Unassigned (assign later)</option>
+                {staffList.map((s) => (
+                  <option key={s.uid} value={s.uid}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-semibold">Project Title *</label>
+            <input
+              type="text"
+              required
+              value={npTitle}
+              onChange={(e) => setNpTitle(e.target.value)}
+              placeholder="e.g. 48V BLDC Motor Controller v2"
+              className="aron-input text-xs"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-semibold">Description</label>
+            <textarea
+              value={npDesc}
+              onChange={(e) => setNpDesc(e.target.value)}
+              placeholder="Scope, requirements, and notes..."
+              className="aron-textarea text-xs"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <input
+              type="text"
+              value={npLayers}
+              onChange={(e) => setNpLayers(e.target.value)}
+              placeholder="Layers"
+              className="aron-input text-xs"
+            />
+            <input
+              type="text"
+              value={npDim}
+              onChange={(e) => setNpDim(e.target.value)}
+              placeholder="Size (mm)"
+              className="aron-input text-xs"
+            />
+            <input
+              type="number"
+              min={1}
+              value={npQty}
+              onChange={(e) => setNpQty(e.target.value)}
+              placeholder="Qty"
+              className="aron-input text-xs"
+            />
+            <select
+              value={npUrgency}
+              onChange={(e) => setNpUrgency(e.target.value as "Standard" | "Express")}
+              className="aron-select text-xs"
+            >
+              <option value="Standard">Standard</option>
+              <option value="Express">Express</option>
+            </select>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setShowNewProjModal(false)}
+              className="min-h-[40px] rounded-lg border border-[var(--border-col)] px-4 text-xs font-medium"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={creatingProj || !npClientUid || !npTitle.trim()}
+              className="min-h-[40px] rounded-lg bg-emerald-600 px-5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+            >
+              {creatingProj ? "Creating..." : "Create Project"}
+            </button>
+          </div>
+        </form>
       </ModalDialog>
 
       <CallModal

@@ -449,7 +449,7 @@ service cloud.firestore {
         ]) &&
         hasOnlyAllowedFields([
           'title', 'description', 'clientId', 'clientName', 'clientEmail',
-          'clientPhone', 'pcbSpecs', 'attachments', 'stage',
+          'clientPhone', 'pcbSpecs', 'attachments', 'stage', 'customStages',
           'assignedStaffId', 'assignedStaffName', 'stageHistory',
           'quotedAmount', 'currency', 'estimatedDays',
           'quoteStatus', 'quoteNote', 'dfmChecklist', 'shippingInfo',
@@ -463,7 +463,9 @@ service cloud.firestore {
         isOptionalBoundedString(data, 'clientPhone', 0, 30) &&
         isValidPcbSpecs(data.pcbSpecs) &&
         isValidAttachmentList(data.attachments) &&
-        isValidStage(data.stage) &&
+        isBoundedString(data.stage, 1, 100) &&
+        (!('customStages' in data) || data.customStages == null ||
+          (data.customStages is list && data.customStages.size() >= 1 && data.customStages.size() <= 20)) &&
         (data.assignedStaffId == null || isBoundedString(data.assignedStaffId, 1, 128)) &&
         isOptionalBoundedString(data, 'assignedStaffName', 0, 100) &&
         data.stageHistory is list && data.stageHistory.size() <= 50 &&
@@ -761,19 +763,8 @@ service cloud.firestore {
         isAdmin()
       );
 
-      allow create: if isSignedIn() &&
-        isValidProject(request.resource.data) &&
-        request.resource.data.clientId == request.auth.uid &&
-        request.resource.data.stage == 'Request Submitted' &&
-        request.resource.data.assignedStaffId == null &&
-        (!('assignedStaffName' in request.resource.data) ||
-          request.resource.data.assignedStaffName == null) &&
-        (!('quotedAmount' in request.resource.data) ||
-          request.resource.data.quotedAmount == null || isAdmin()) &&
-        (!('currency' in request.resource.data) ||
-          request.resource.data.currency == null || isAdmin()) &&
-        (!('estimatedDays' in request.resource.data) ||
-          request.resource.data.estimatedDays == null || isAdmin());
+      allow create: if isAdmin() &&
+        isValidProject(request.resource.data);
 
       allow update: if isValidProject(request.resource.data) &&
         areImmutableFieldsUnchanged(['clientId', 'createdAt']) &&
@@ -782,9 +773,10 @@ service cloud.firestore {
             isAdmin() &&
             request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly([
-                'assignedStaffId', 'assignedStaffName', 'stage', 'stageHistory',
-                'updatedAt', 'quotedAmount', 'currency', 'estimatedDays',
-                'quoteStatus', 'quoteNote', 'dfmChecklist', 'shippingInfo'
+                'assignedStaffId', 'assignedStaffName', 'stage', 'customStages',
+                'stageHistory', 'updatedAt', 'quotedAmount', 'currency',
+                'estimatedDays', 'quoteStatus', 'quoteNote', 'dfmChecklist',
+                'shippingInfo'
               ])
           ) ||
           (
@@ -793,7 +785,8 @@ service cloud.firestore {
             areImmutableFieldsUnchanged(['assignedStaffId', 'assignedStaffName']) &&
             request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly([
-                'stage', 'stageHistory', 'dfmChecklist', 'shippingInfo', 'updatedAt'
+                'stage', 'customStages', 'stageHistory', 'dfmChecklist',
+                'shippingInfo', 'updatedAt'
               ])
           ) ||
           (

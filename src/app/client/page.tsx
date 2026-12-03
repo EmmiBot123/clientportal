@@ -8,8 +8,6 @@ import {
   Image as ImageIcon,
   MessageSquare,
   Phone,
-  Plus,
-  RefreshCw,
   UserCheck,
   Users,
   Video,
@@ -23,7 +21,6 @@ import { DfmChecklistCard } from "@/components/DfmChecklistCard";
 import { GroupCallModal, type OutgoingGroupCallRequest } from "@/components/GroupCallModal";
 import { ImageGalleryModal } from "@/components/ImageGalleryModal";
 import { MeetingScheduler } from "@/components/MeetingScheduler";
-import { PcbRequestForm, type PcbRequestTemplate } from "@/components/PcbRequestForm";
 import { ProjectChat } from "@/components/ProjectChat";
 import { ProjectReportButton } from "@/components/ProjectReportButton";
 import { ShippingTrackerCard } from "@/components/ShippingTrackerCard";
@@ -59,7 +56,6 @@ export default function ClientPortalPage() {
   const { user, loading, isDemoMode } = useAuth();
   const [projects, setProjects] = useState<PcbProject[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [showNewForm, setShowNewForm] = useState(false);
   const [projectSearch, setProjectSearch] = useState("");
   const [projectFilter, setProjectFilter] = useState<"all" | "active" | "completed">("all");
   const [images, setImages] = useState<ProjectImage[]>([]);
@@ -67,7 +63,6 @@ export default function ClientPortalPage() {
   const [meetings, setMeetings] = useState<ProjectMeeting[]>([]);
   const [calls, setCalls] = useState<CallSession[]>([]);
   const [groupCalls, setGroupCalls] = useState<GroupCallRoom[]>([]);
-  const [reorderTemplate, setReorderTemplate] = useState<PcbRequestTemplate | null>(null);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [allUsers, setAllUsers] = useState<AppUser[]>([]);
   const [outgoingCall, setOutgoingCall] = useState<OutgoingCallTarget | null>(null);
@@ -215,57 +210,33 @@ export default function ClientPortalPage() {
       <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-5 py-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <h1 className="text-xl font-semibold sm:text-2xl">Client Portal</h1>
-          <button
-            type="button"
-            onClick={() => {
-              setReorderTemplate(null);
-              setShowNewForm((prev) => !prev);
-            }}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-emerald-600 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            {showNewForm ? "Back to Projects" : "New Project"}
-          </button>
+          <span className="text-xs text-[var(--fg-muted)]">
+            Track project status, stage progress, and engineering updates
+          </span>
         </div>
 
-        {!showNewForm ? (
-          <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-4">
-              <span className="text-xs font-medium text-[var(--fg-muted)]">Active Projects</span>
-              <p className="mt-1 text-2xl font-semibold">{activeProjectsCount}</p>
-            </div>
-            <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-4">
-              <span className="text-xs font-medium text-[var(--fg-muted)]">Completed Boards</span>
-              <p className="mt-1 text-2xl font-semibold">{completedProjectsCount}</p>
-            </div>
-            <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-4">
-              <span className="text-xs font-medium text-[var(--fg-muted)]">Unread Updates</span>
-              <p className="mt-1 text-2xl font-semibold">{unreadNotifsCount}</p>
-            </div>
-            <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-4">
-              <span className="text-xs font-medium text-[var(--fg-muted)]">Total Quoted</span>
-              <p className="mt-1 text-2xl font-semibold">
-                {totalQuotedAmount > 0 ? totalQuotedAmount.toLocaleString() : "—"}
-              </p>
-            </div>
-          </section>
-        ) : null}
-
-        {showNewForm ? (
-          <div className="mx-auto max-w-3xl">
-            <PcbRequestForm
-              key={reorderTemplate ? reorderTemplate.title : "new"}
-              client={user}
-              initialTemplate={reorderTemplate}
-              onSubmitted={(newId) => {
-                setSelectedId(newId);
-                setReorderTemplate(null);
-                setShowNewForm(false);
-              }}
-            />
+        <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-4">
+            <span className="text-xs font-medium text-[var(--fg-muted)]">Active Projects</span>
+            <p className="mt-1 text-2xl font-semibold">{activeProjectsCount}</p>
           </div>
-        ) : (
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-4">
+            <span className="text-xs font-medium text-[var(--fg-muted)]">Completed Boards</span>
+            <p className="mt-1 text-2xl font-semibold">{completedProjectsCount}</p>
+          </div>
+          <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-4">
+            <span className="text-xs font-medium text-[var(--fg-muted)]">Unread Updates</span>
+            <p className="mt-1 text-2xl font-semibold">{unreadNotifsCount}</p>
+          </div>
+          <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-4">
+            <span className="text-xs font-medium text-[var(--fg-muted)]">Total Quoted</span>
+            <p className="mt-1 text-2xl font-semibold">
+              {totalQuotedAmount > 0 ? totalQuotedAmount.toLocaleString() : "—"}
+            </p>
+          </div>
+        </section>
+
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             <aside className="space-y-3 lg:col-span-4">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--fg-muted)]">
@@ -298,15 +269,10 @@ export default function ClientPortalPage() {
               {projects.length === 0 ? (
                 <div className="rounded-lg border border-dashed border-[var(--border-col)] bg-[var(--card)] p-6 text-center">
                   <CircuitBoard className="mx-auto h-8 w-8 text-[var(--fg-muted)]" aria-hidden="true" />
-                  <p className="mt-2 text-sm font-medium">No projects yet</p>
-                  <button
-                    type="button"
-                    onClick={() => setShowNewForm(true)}
-                    className="mt-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-emerald-600 px-4 text-xs font-semibold text-white"
-                  >
-                    <Plus className="h-4 w-4" aria-hidden="true" />
-                    Create First Project
-                  </button>
+                  <p className="mt-2 text-sm font-medium">No projects assigned yet</p>
+                  <p className="mt-1 text-xs text-[var(--fg-muted)]">
+                    Aronlabz Admin will create your project and assign an engineer shortly.
+                  </p>
                 </div>
               ) : filteredProjects.length === 0 ? (
                 <div className="rounded-lg border border-dashed border-[var(--border-col)] bg-[var(--card)] p-6 text-center text-xs text-[var(--fg-muted)]">
@@ -345,16 +311,16 @@ export default function ClientPortalPage() {
                         </p>
                         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
                           <span className="rounded-md bg-emerald-500/15 px-2 py-0.5 font-semibold text-emerald-500">
-                            {p.stage} ({getStageProgressPercent(p.stage)}%)
+                            {p.stage} ({getStageProgressPercent(p.stage, p.customStages)}%)
                           </span>
                           <span className="text-[var(--fg-muted)]">
                             {p.assignedStaffName ? `Eng: ${p.assignedStaffName}` : "Awaiting assignment"}
                           </span>
                         </div>
                         <progress
-                          value={getStageProgressPercent(p.stage)}
+                          value={getStageProgressPercent(p.stage, p.customStages)}
                           max={100}
-                          aria-label={`${p.title} progress ${getStageProgressPercent(p.stage)}%`}
+                          aria-label={`${p.title} progress ${getStageProgressPercent(p.stage, p.customStages)}%`}
                           className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full"
                         />
                       </button>
@@ -433,21 +399,6 @@ export default function ClientPortalPage() {
                         >
                           <Users className="h-4 w-4 text-emerald-500" aria-hidden="true" />
                           Call Admin / Group
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setReorderTemplate({
-                              title: `${selectedProject.title} (Reorder)`,
-                              description: selectedProject.description,
-                              pcbSpecs: selectedProject.pcbSpecs,
-                            });
-                            setShowNewForm(true);
-                          }}
-                          className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--border-col)] bg-[var(--card-muted)] px-4 text-sm font-semibold transition hover:border-emerald-500"
-                        >
-                          <RefreshCw className="h-4 w-4 text-emerald-500" aria-hidden="true" />
-                          Reorder / Clone
                         </button>
                         <ProjectReportButton project={selectedProject} images={images} />
                       </div>
@@ -581,6 +532,7 @@ export default function ClientPortalPage() {
                       </h3>
                       <StageTimeline
                         currentStage={selectedProject.stage}
+                        stages={selectedProject.customStages}
                         history={selectedProject.stageHistory}
                       />
                     </div>
@@ -705,12 +657,11 @@ export default function ClientPortalPage() {
                 </>
               ) : (
                 <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-10 text-center text-sm text-[var(--fg-muted)]">
-                  Select a project from the left or submit a new PCB work request.
+                  Select a project from the left to view its live status.
                 </div>
               )}
             </section>
           </div>
-        )}
       </main>
 
       <CallModal

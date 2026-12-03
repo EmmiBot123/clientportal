@@ -34,6 +34,8 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen>
   final _picker = ImagePicker();
   final _msgCtrl = TextEditingController();
   final _stageNoteCtrl = TextEditingController();
+  final _newStageCtrl = TextEditingController();
+  final _newCheckCtrl = TextEditingController();
   final _courierCtrl = TextEditingController();
   final _trackingCtrl = TextEditingController();
   final _trackUrlCtrl = TextEditingController();
@@ -60,6 +62,8 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen>
     _tabs.dispose();
     _msgCtrl.dispose();
     _stageNoteCtrl.dispose();
+    _newStageCtrl.dispose();
+    _newCheckCtrl.dispose();
     _courierCtrl.dispose();
     _trackingCtrl.dispose();
     _trackUrlCtrl.dispose();
@@ -134,7 +138,10 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen>
   }
 
   Widget _buildStagesTab(PcbProject project) {
-    final pct = stageProgressPercent(project.stage);
+    final stages = project.customStages.isNotEmpty
+        ? project.customStages
+        : kPcbStages;
+    final pct = stageProgressPercent(project.stage, stages);
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -236,10 +243,10 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen>
                   ),
                   const SizedBox(height: 10),
                   DropdownButtonFormField<String>(
-                    initialValue: kPcbStages.contains(_nextStage)
+                    initialValue: stages.contains(_nextStage)
                         ? _nextStage
                         : project.stage,
-                    items: kPcbStages
+                    items: stages
                         .map((s) => DropdownMenuItem(value: s, child: Text(s)))
                         .toList(),
                     onChanged: (v) {
@@ -272,6 +279,68 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen>
                             }
                           },
                     child: const Text('Publish Stage Update'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'Design Project Stages',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (int i = 0; i < stages.length; i++)
+                        Chip(
+                          label: Text('${i + 1}. ${stages[i]}'),
+                          onDeleted: stages.length > 1
+                              ? () => _pcb.updateProjectStagesList(
+                                    project: project,
+                                    stages: [
+                                      for (int j = 0; j < stages.length; j++)
+                                        if (j != i) stages[j],
+                                    ],
+                                  )
+                              : null,
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _newStageCtrl,
+                          decoration: const InputDecoration(
+                            hintText: 'Add custom stage...',
+                            isDense: true,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton(
+                        onPressed: () {
+                          final txt = _newStageCtrl.text.trim();
+                          if (txt.isEmpty || stages.contains(txt)) return;
+                          _newStageCtrl.clear();
+                          _pcb.updateProjectStagesList(
+                            project: project,
+                            stages: [...stages, txt],
+                          );
+                        },
+                        child: const Text('Add'),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -350,6 +419,42 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen>
                           }
                         : null,
                   ),
+                if (_canEditEngineering) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _newCheckCtrl,
+                          decoration: const InputDecoration(
+                            hintText: 'Add checklist item...',
+                            isDense: true,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton(
+                        onPressed: () {
+                          final txt = _newCheckCtrl.text.trim();
+                          if (txt.isEmpty) return;
+                          _newCheckCtrl.clear();
+                          _pcb.updateDfmChecklist(
+                            projectId: project.id,
+                            checklist: [
+                              ...dfm,
+                              DfmChecklistItem(
+                                id: 'dfm-${DateTime.now().millisecondsSinceEpoch}',
+                                label: txt,
+                                checked: false,
+                              ),
+                            ],
+                          );
+                        },
+                        child: const Text('Add'),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),

@@ -9,7 +9,9 @@ import {
   Layers,
   MessageSquare,
   Phone,
+  Plus,
   ShieldAlert,
+  Trash2,
   Upload,
   Users,
   Video,
@@ -39,6 +41,7 @@ import {
   subscribeProjectMessages,
   subscribeProjectsForUser,
   updateProjectStage,
+  updateProjectStagesList,
   uploadProjectImage,
 } from "@/lib/pcb-service";
 import { subscribeProjectCalls, subscribeProjectGroupCalls } from "@/lib/webrtc";
@@ -72,6 +75,8 @@ export default function StaffWorkspacePage() {
   const [showTeamCall, setShowTeamCall] = useState(false);
   const [activeTab, setActiveTab] = useState<"stage" | "dfm" | "photos" | "chat" | "calls">("stage");
   const [projectSearch, setProjectSearch] = useState("");
+  const [newCustomStage, setNewCustomStage] = useState("");
+  const [savingStages, setSavingStages] = useState(false);
 
   // Stage update form state
   const [nextStage, setNextStage] = useState<PcbStage>("Schematic & PCB Layout");
@@ -499,11 +504,21 @@ export default function StaffWorkspacePage() {
                       </label>
                       <select
                         id={stageSelectId}
-                        value={nextStage}
+                        value={
+                          (selectedProject.customStages?.length
+                            ? selectedProject.customStages
+                            : [...PCB_STAGES]
+                          ).includes(nextStage)
+                            ? nextStage
+                            : selectedProject.stage
+                        }
                         onChange={(e) => setNextStage(e.target.value as PcbStage)}
                         className="aron-select"
                       >
-                        {PCB_STAGES.map((s) => (
+                        {(selectedProject.customStages?.length
+                          ? selectedProject.customStages
+                          : [...PCB_STAGES]
+                        ).map((s) => (
                           <option key={s} value={s}>
                             {s}
                           </option>
@@ -602,9 +617,93 @@ export default function StaffWorkspacePage() {
                 </div>
 
                 <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-base font-semibold">Design Project Stages</h3>
+                    <span className="text-xs text-[var(--fg-muted)]">
+                      Customize workflow stages for this project
+                    </span>
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {(selectedProject.customStages?.length
+                      ? selectedProject.customStages
+                      : [...PCB_STAGES]
+                    ).map((st, idx, arr) => (
+                      <span
+                        key={`${st}-${idx}`}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-col)] bg-[var(--card-muted)]/50 px-2.5 py-1.5 text-xs font-medium"
+                      >
+                        <span>
+                          {idx + 1}. {st}
+                        </span>
+                        {arr.length > 1 ? (
+                          <button
+                            type="button"
+                            disabled={savingStages}
+                            aria-label={`Remove stage ${st}`}
+                            onClick={async () => {
+                              setSavingStages(true);
+                              try {
+                                await updateProjectStagesList({
+                                  project: selectedProject,
+                                  stages: arr.filter((_, i) => i !== idx),
+                                });
+                              } finally {
+                                setSavingStages(false);
+                              }
+                            }}
+                            className="text-[var(--fg-muted)] hover:text-red-500"
+                          >
+                            <Trash2 className="h-3 w-3" aria-hidden="true" />
+                          </button>
+                        ) : null}
+                      </span>
+                    ))}
+                  </div>
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      const trimmed = newCustomStage.trim();
+                      if (!trimmed || savingStages) return;
+                      const current = selectedProject.customStages?.length
+                        ? selectedProject.customStages
+                        : [...PCB_STAGES];
+                      if (current.includes(trimmed)) return;
+                      setSavingStages(true);
+                      setNewCustomStage("");
+                      try {
+                        await updateProjectStagesList({
+                          project: selectedProject,
+                          stages: [...current, trimmed],
+                        });
+                      } finally {
+                        setSavingStages(false);
+                      }
+                    }}
+                    className="mt-3 flex gap-2"
+                  >
+                    <input
+                      type="text"
+                      value={newCustomStage}
+                      onChange={(e) => setNewCustomStage(e.target.value)}
+                      placeholder="Add new custom stage (e.g. DFM Sign-off)..."
+                      className="aron-input !min-h-[38px] flex-1 text-xs"
+                    />
+                    <button
+                      type="submit"
+                      disabled={savingStages || !newCustomStage.trim()}
+                      className="inline-flex min-h-[38px] items-center gap-1 rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                    >
+                      <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                      Add Stage
+                    </button>
+                  </form>
+                </div>
+
+                <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-5">
                   <h3 className="mb-4 text-base font-bold">Stage History</h3>
                   <StageTimeline
                     currentStage={selectedProject.stage}
+                    stages={selectedProject.customStages}
                     history={selectedProject.stageHistory}
                   />
                 </div>

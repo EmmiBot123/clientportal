@@ -2,7 +2,7 @@
 
 import React, { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, Eye, EyeOff, LogIn, ShieldCheck, UserPlus } from "lucide-react";
+import { AlertCircle, Eye, EyeOff, LogIn, ShieldCheck } from "lucide-react";
 import { AppNavbar } from "@/components/AppNavbar";
 import { DemoBanner } from "@/components/DemoBanner";
 import { useAuth } from "@/context/AuthContext";
@@ -16,16 +16,12 @@ export default function AuthPage() {
     isDemoMode,
     demoUsers,
     signInWithEmail,
-    signUpWithEmail,
     signInWithGoogle,
     sendPasswordReset,
     switchDemoUser,
   } = useAuth();
 
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
-  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -34,11 +30,8 @@ export default function AuthPage() {
   const [invalidMap, setInvalidMap] = useState<Record<string, boolean>>({});
 
   const formRef = useRef<HTMLFormElement | null>(null);
-  const nameId = useId();
-  const nameErrId = useId();
   const emailId = useId();
   const emailErrId = useId();
-  const phoneId = useId();
   const passwordId = useId();
   const passwordErrId = useId();
   const passwordHintId = useId();
@@ -77,11 +70,7 @@ export default function AuthPage() {
 
     setSubmitting(true);
     try {
-      if (mode === "signin") {
-        await signInWithEmail(email, password);
-      } else {
-        await signUpWithEmail(name, email, password, phone);
-      }
+      await signInWithEmail(email, password);
       if (isDemoMode) {
         router.push(getDashboardRoute(user?.role));
       }
@@ -105,50 +94,9 @@ export default function AuthPage() {
         }`}
       >
         <section className="flex-1 rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-6">
-          <div className="flex gap-2 rounded-xl bg-[var(--card-muted)] p-1" role="tablist">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === "signin"}
-              onClick={() => {
-                setMode("signin");
-                setErrorMsg(null);
-                setInvalidMap({});
-              }}
-              className={`min-h-[44px] flex-1 rounded-lg text-sm font-semibold transition ${
-                mode === "signin"
-                  ? "bg-emerald-600 text-white"
-                  : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
-              }`}
-            >
-              Sign In
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === "signup"}
-              onClick={() => {
-                setMode("signup");
-                setErrorMsg(null);
-                setInvalidMap({});
-              }}
-              className={`min-h-[44px] flex-1 rounded-lg text-sm font-semibold transition ${
-                mode === "signup"
-                  ? "bg-emerald-600 text-white"
-                  : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
-              }`}
-            >
-              Create Client Account
-            </button>
-          </div>
-
-          <h1 className="mt-5 text-2xl font-bold">
-            {mode === "signin" ? "Sign in to Aronlabz" : "Create your Aronlabz account"}
-          </h1>
+          <h1 className="text-2xl font-bold">Sign in to Aronlabz</h1>
           <p className="mt-1 text-sm text-[var(--fg-muted)]">
-            {mode === "signin"
-              ? "Sign in once — your Client, Staff Engineer, or Admin dashboard opens automatically."
-              : "Register as a client to submit PCB projects and collaborate with our engineers."}
+            Accounts are created by Aronlabz Admin. Sign in to open your Client, Staff, or Admin dashboard.
           </p>
 
           {errorMsg ? (
@@ -171,54 +119,6 @@ export default function AuthPage() {
           ) : null}
 
           <form ref={formRef} noValidate onSubmit={handleSubmit} className="mt-5 space-y-4">
-            {mode === "signup" ? (
-              <>
-                <div className="space-y-1.5">
-                  <label htmlFor={nameId} className="block text-sm font-semibold">
-                    Full Name <span aria-hidden="true" className="text-red-500">*</span>
-                  </label>
-                  <input
-                    id={nameId}
-                    name="name"
-                    type="text"
-                    required
-                    minLength={2}
-                    maxLength={100}
-                    autoComplete="name"
-                    value={name}
-                    onChange={(e) => {
-                      setName(e.target.value);
-                      e.target.classList.remove("user-invalid-fallback");
-                      if (invalidMap.name) handleFieldBlur(e.target);
-                    }}
-                    onBlur={(e) => handleFieldBlur(e.target)}
-                    aria-invalid={invalidMap.name ? "true" : "false"}
-                    aria-describedby={invalidMap.name ? nameErrId : undefined}
-                    className="aron-input"
-                  />
-                  <div id={nameErrId} className="aron-error-msg">
-                    <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>Please enter your full name.</span>
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label htmlFor={phoneId} className="block text-sm font-semibold">
-                    Phone Number (Optional)
-                  </label>
-                  <input
-                    id={phoneId}
-                    name="phone"
-                    type="tel"
-                    autoComplete="tel"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    className="aron-input"
-                  />
-                </div>
-              </>
-            ) : null}
-
             <div className="space-y-1.5">
               <label htmlFor={emailId} className="block text-sm font-semibold">
                 Email Address <span aria-hidden="true" className="text-red-500">*</span>
@@ -285,7 +185,7 @@ export default function AuthPage() {
                 type={showPassword ? "text" : "password"}
                 required
                 minLength={8}
-                autoComplete={mode === "signin" ? "current-password" : "new-password"}
+                autoComplete="current-password"
                 value={password}
                 onChange={(e) => {
                   setPassword(e.target.value);
@@ -305,34 +205,32 @@ export default function AuthPage() {
                 <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>Password must be at least 8 characters long.</span>
               </div>
-              {mode === "signin" ? (
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      setErrorMsg(null);
-                      setResetNotice(null);
-                      if (!email.trim()) {
-                        setErrorMsg("Enter your email address first, then click Forgot password.");
-                        return;
-                      }
-                      try {
-                        await sendPasswordReset(email);
-                        setResetNotice(
-                          `Password reset email sent to ${email.trim()}. Check your inbox (and spam folder).`
-                        );
-                      } catch (err) {
-                        setErrorMsg(
-                          err instanceof Error ? err.message : "Could not send password reset email."
-                        );
-                      }
-                    }}
-                    className="text-xs font-medium text-emerald-600 hover:underline"
-                  >
-                    Forgot password?
-                  </button>
-                </div>
-              ) : null}
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setErrorMsg(null);
+                    setResetNotice(null);
+                    if (!email.trim()) {
+                      setErrorMsg("Enter your email address first, then click Forgot password.");
+                      return;
+                    }
+                    try {
+                      await sendPasswordReset(email);
+                      setResetNotice(
+                        `Password reset email sent to ${email.trim()}. Check your inbox (and spam folder).`
+                      );
+                    } catch (err) {
+                      setErrorMsg(
+                        err instanceof Error ? err.message : "Could not send password reset email."
+                      );
+                    }
+                  }}
+                  className="text-xs font-medium text-emerald-600 hover:underline"
+                >
+                  Forgot password?
+                </button>
+              </div>
             </div>
 
             <button
@@ -340,16 +238,8 @@ export default function AuthPage() {
               disabled={submitting}
               className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
             >
-              {mode === "signin" ? (
-                <LogIn className="h-4 w-4" aria-hidden="true" />
-              ) : (
-                <UserPlus className="h-4 w-4" aria-hidden="true" />
-              )}
-              {submitting
-                ? "Please wait..."
-                : mode === "signin"
-                ? "Sign In"
-                : "Create Account"}
+              <LogIn className="h-4 w-4" aria-hidden="true" />
+              {submitting ? "Please wait..." : "Sign In"}
             </button>
           </form>
 

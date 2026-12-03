@@ -99,13 +99,16 @@ class PcbService {
     });
   }
 
-  Future<String> createProject({
+  Future<String> createProjectByAdmin({
     required AppUser client,
+    AppUser? staff,
+    required String adminName,
     required String title,
     required String description,
     required PcbSpecs specs,
   }) async {
     final now = DateTime.now().millisecondsSinceEpoch;
+    final initialStage = staff != null ? 'Assigned' : 'Request Submitted';
     final ref = _db.collection('projects').doc();
     await ref.set({
       'title': title.trim(),
@@ -117,14 +120,17 @@ class PcbService {
         'clientPhone': client.phone,
       'pcbSpecs': specs.toMap(),
       'attachments': <Map<String, dynamic>>[],
-      'stage': 'Request Submitted',
-      'assignedStaffId': null,
-      'assignedStaffName': null,
+      'stage': initialStage,
+      'customStages': kPcbStages,
+      'assignedStaffId': staff?.uid,
+      'assignedStaffName': staff?.name,
       'stageHistory': [
         {
-          'stage': 'Request Submitted',
-          'note': 'Project submitted by client from mobile app.',
-          'updatedBy': client.name,
+          'stage': initialStage,
+          'note': staff != null
+              ? 'Project created by $adminName and assigned to ${staff.name}.'
+              : 'Project created by $adminName.',
+          'updatedBy': adminName,
           'updatedAt': now,
         },
       ],
@@ -133,18 +139,35 @@ class PcbService {
     });
 
     await _db.collection('notifications').add({
-      'recipientRole': 'admin',
-      'recipientUid': null,
+      'recipientRole': 'client',
+      'recipientUid': client.uid,
       'projectId': ref.id,
       'projectTitle': title.trim(),
-      'title': 'New Project: ${title.trim()}',
-      'body': '${client.name} created a new ${specs.layers} PCB project.',
-      'type': 'new_request',
+      'title': 'New Project Created: ${title.trim()}',
+      'body': staff != null
+          ? '$adminName created "${title.trim()}" and assigned ${staff.name}.'
+          : '$adminName created "${title.trim()}" for your account.',
+      'type': 'assigned',
       'read': false,
       'createdAt': now,
     });
 
     return ref.id;
+  }
+
+  Future<void> updateProjectStagesList({
+    required PcbProject project,
+    required List<String> stages,
+  }) async {
+    final cleaned = stages.map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
+    if (cleaned.isEmpty) return;
+    final nextStage =
+        cleaned.contains(project.stage) ? project.stage : cleaned.first;
+    await _db.collection('projects').doc(project.id).update({
+      'customStages': cleaned,
+      'stage': nextStage,
+      'updatedAt': DateTime.now().millisecondsSinceEpoch,
+    });
   }
 
   Future<void> assignStaffToProject({
@@ -452,15 +475,16 @@ class PcbService {
     await _db.collection('projects').doc(projectId).delete();
   }
 
-  /// Creates a Staff Auth + Firestore user using a secondary FirebaseApp
+  /// Creates a Client or Staff Auth + Firestore user using a secondary FirebaseApp
   /// so the Admin stays signed in.
-  Future<void> createStaffAccountByAdmin({
+  Future<void> createUserAccountByAdmin({
     required String name,
     required String email,
+    required String role, // 'client' | 'staff'
     required String tempPassword,
     String? specialty,
   }) async {
-    final appName = 'staff-creator-${DateTime.now().millisecondsSinceEpoch}';
+    final appName = 'user-creator-${DateTime.now().millisecondsSinceEpoch}';
     final secondaryApp = await Firebase.initializeApp(
       name: appName,
       options: DefaultFirebaseOptions.currentPlatform,
@@ -478,11 +502,11 @@ class PcbService {
         'uid': uid,
         'name': name.trim(),
         'email': email.trim(),
-        'role': 'staff',
-        if (specialty != null && specialty.trim().isNotEmpty)
+        'role': role,
+        if (role == 'staff' && specialty != null && specialty.trim().isNotEmpty)
           'specialty': specialty.trim(),
         'mustChangePassword': true,
-        'avatarColor': '#059669',
+        'avatarColor': role == 'staff' ? '#2563eb' : '#059669',
         'createdAt': now,
       });
       await secondaryAuth.signOut();

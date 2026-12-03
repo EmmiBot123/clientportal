@@ -98,18 +98,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (!isSigningUpRef.current) {
           const snap = await getDoc(userRef);
           if (!snap.exists()) {
-            const created: AppUser = {
-              uid: fbUser.uid,
-              name:
-                fbUser.displayName ||
-                fbUser.email?.split("@")[0] ||
-                "Client User",
-              email: fbUser.email || "",
-              role: "client",
-              avatarColor: pickColor(fbUser.uid),
-              createdAt: Date.now(),
-            };
-            await setDoc(userRef, created);
+            await firebaseSignOut(fb.auth);
+            setUser(null);
+            setLoading(false);
+            return;
           }
         }
 
