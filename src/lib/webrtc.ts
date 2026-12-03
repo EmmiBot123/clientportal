@@ -28,6 +28,12 @@ import type {
 } from "@/types/pcb";
 
 const turnUrl = process.env.NEXT_PUBLIC_TURN_URL?.trim();
+const turnUrls = turnUrl
+  ? turnUrl
+      .split(",")
+      .map((u) => u.trim())
+      .filter(Boolean)
+  : [];
 function logWebRtcSnapError(scope: string, err: unknown) {
   if (!getFirebaseServices()?.auth.currentUser) return;
   console.warn(`[Aronlabz WebRTC] ${scope}:`, err);
@@ -41,20 +47,21 @@ export const ICE_SERVERS: RTCConfiguration = {
     { urls: "stun:stun.l.google.com:19302" },
     { urls: "stun:stun1.l.google.com:19302" },
     { urls: "stun:stun2.l.google.com:19302" },
-    ...(turnUrl
+    ...(turnUrls.length > 0
       ? [
-          {
-            urls: turnUrl,
+          { urls: "stun:stun.relay.metered.ca:80" },
+          ...turnUrls.map((url) => ({
+            urls: url,
             ...(turnUser ? { username: turnUser } : {}),
             ...(turnPass ? { credential: turnPass } : {}),
-          },
+          })),
         ]
       : []),
   ],
 };
 
 export function hasTurnConfigured(): boolean {
-  return Boolean(turnUrl);
+  return turnUrls.length > 0;
 }
 
 function makeCallId(): string {

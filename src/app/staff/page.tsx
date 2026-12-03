@@ -206,6 +206,25 @@ export default function StaffWorkspacePage() {
     setFeedback(null);
     setErrorBanner(null);
     try {
+      const isGerberOrDoc = /\.(zip|gbr|gtl|gbl|gts|gbs|gto|gbo|gtp|gbp|gm1|gm2|gko|drl|xln|ger|csv|pdf|txt)$/i.test(
+        imageFile.name
+      );
+      if (isGerberOrDoc) {
+        const added = await uploadProjectAttachment({
+          project: selectedProject,
+          file: imageFile,
+          uploader: user,
+        });
+        setImageFile(null);
+        setImageCaption("");
+        const input = document.getElementById(imgFileId) as HTMLInputElement | null;
+        if (input) input.value = "";
+        setFeedback(
+          `Uploaded Gerber / project file "${added.name}" — now viewable in Client, Staff & Admin.`
+        );
+        return;
+      }
+
       await uploadProjectImage({
         project: selectedProject,
         file: imageFile,

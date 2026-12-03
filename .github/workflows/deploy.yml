@@ -64,6 +64,9 @@ jobs:
           NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: ${{ vars.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || 'clientpcb-44696.firebasestorage.app' }}
           NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || '273083615193' }}
           NEXT_PUBLIC_FIREBASE_APP_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_APP_ID || '1:273083615193:web:e056b73f46e3ffb5e47bc8' }}
+          NEXT_PUBLIC_TURN_URL: ${{ vars.NEXT_PUBLIC_TURN_URL || 'turn:global.relay.metered.ca:80,turn:global.relay.metered.ca:80?transport=tcp,turn:global.relay.metered.ca:443,turns:global.relay.metered.ca:443?transport=tcp' }}
+          NEXT_PUBLIC_TURN_USER: ${{ vars.NEXT_PUBLIC_TURN_USER || '4cbf01f5f8380fb29b04da88' }}
+          NEXT_PUBLIC_TURN_PASS: ${{ vars.NEXT_PUBLIC_TURN_PASS || 'Qo1tM1eWLaz3HuE2' }}
         run: npm run build
 
       - name: Add .nojekyll for Next.js _next folder
