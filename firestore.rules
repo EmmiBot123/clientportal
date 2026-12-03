@@ -79,6 +79,7 @@ rules_version = '2';
 //   - text: string (required, 0..2000 chars if imageUrl is set, 1..2000 chars otherwise)
 //   - imageUrl: string | null (optional, valid image URL)
 //   - replyTo: map | null (optional, { id: string <= 128, senderName: string <= 100, text: string <= 300 })
+//   - channel: string | null (optional, 'staff_client' | 'client_admin' | 'staff_admin' | 'group')
 //   - createdAt: int (epoch ms) | timestamp (required)
 //   - serverTs: timestamp (optional)
 //
@@ -121,6 +122,8 @@ rules_version = '2';
 //   - answer: map | null (optional, { type: 'answer', sdp: string <= 32768 })
 //   - screenSharingBy: string | null (optional, <= 100 chars)
 //   - durationSec: int | null (optional, 0..86400)
+//   - recordingUrl: string | null (optional, <= 2048 chars or safe data:audio/video base64 URL <= 400000 chars)
+//   - recordingDurationSec: int | null (optional, 0..86400)
 //   - createdAt: int (epoch ms) | timestamp (required, immutable)
 //   - endedAt: int (epoch ms) | timestamp | null (optional)
 //
@@ -150,6 +153,8 @@ rules_version = '2';
 //   - activeUids: list (required, 0..50 UIDs)
 //   - participants: map (required, <= 50 entries)
 //   - status: string (required, 'active' | 'ended'; 'active' on create)
+//   - recordingUrl: string | null (optional, <= 2048 chars or safe data:audio/video base64 URL <= 400000 chars)
+//   - recordingDurationSec: int | null (optional, 0..86400)
 //   - createdAt: int (epoch ms) | number | timestamp (required, immutable)
 //   - endedAt: int (epoch ms) | number | timestamp | null (optional)
 //
@@ -317,6 +322,18 @@ service cloud.firestore {
           !url.matches("^data:(text/html|application/xhtml\\+xml|image/svg\\+xml|text/javascript|application/javascript|application/x-javascript).*") &&
           url.matches("^data:([a-zA-Z0-9.+_-]+/[a-zA-Z0-9.+_-]+)?(;[a-zA-Z0-9._-]+=[a-zA-Z0-9._-]+)*;base64,[A-Za-z0-9+/=]*$")
         );
+    }
+
+    function isValidRecordingUrl(url) {
+      return (
+        url is string &&
+        url.size() <= 2048 &&
+        !url.matches("^(data|javascript|vbscript):.*")
+      ) || (
+        url is string &&
+        url.size() <= 400000 &&
+        url.matches("^data:(audio|video)/[a-zA-Z0-9.+_-]+(;[a-zA-Z0-9._-]+=[a-zA-Z0-9._,-]+)*;base64,[A-Za-z0-9+/=]*$")
+      );
     }
 
     function isValidAttachment(att) {
@@ -517,7 +534,7 @@ service cloud.firestore {
         ]) &&
         hasOnlyAllowedFields([
           'projectId', 'senderUid', 'senderName', 'senderRole', 'text',
-          'imageUrl', 'replyTo', 'createdAt', 'serverTs'
+          'imageUrl', 'replyTo', 'channel', 'createdAt', 'serverTs'
         ]) &&
         data.projectId == projectId &&
         isBoundedString(data.senderUid, 1, 128) &&
@@ -531,6 +548,8 @@ service cloud.firestore {
           ((!('imageUrl' in data) || data.imageUrl == null) && isBoundedString(data.text, 1, 2000))
         ) &&
         (!('replyTo' in data) || data.replyTo == null || isValidReplyPreview(data.replyTo)) &&
+        (!('channel' in data) || data.channel == null ||
+          data.channel in ['staff_client', 'client_admin', 'staff_admin', 'group']) &&
         isValidEpochOrTimestamp(data.createdAt) &&
         (!('serverTs' in data) || data.serverTs == null || data.serverTs is timestamp);
     }
@@ -592,7 +611,8 @@ service cloud.firestore {
         hasOnlyAllowedFields([
           'projectId', 'projectTitle', 'callerUid', 'callerName', 'callerRole',
           'calleeUid', 'calleeName', 'callType', 'status', 'offer', 'answer',
-          'screenSharingBy', 'durationSec', 'createdAt', 'endedAt'
+          'screenSharingBy', 'durationSec', 'recordingUrl', 'recordingDurationSec',
+          'createdAt', 'endedAt'
         ]) &&
         isBoundedString(data.projectId, 1, 128) &&
         isBoundedString(data.projectTitle, 1, 150) &&
@@ -608,6 +628,10 @@ service cloud.firestore {
         isOptionalBoundedString(data, 'screenSharingBy', 0, 100) &&
         (!('durationSec' in data) || data.durationSec == null ||
           (data.durationSec is int && data.durationSec >= 0 && data.durationSec <= 86400)) &&
+        (!('recordingUrl' in data) || data.recordingUrl == null ||
+          isValidRecordingUrl(data.recordingUrl)) &&
+        (!('recordingDurationSec' in data) || data.recordingDurationSec == null ||
+          (data.recordingDurationSec is int && data.recordingDurationSec >= 0 && data.recordingDurationSec <= 86400)) &&
         isValidEpochOrTimestamp(data.createdAt) &&
         isOptionalEpochOrTimestamp(data, 'endedAt');
     }
@@ -647,7 +671,7 @@ service cloud.firestore {
           'projectId', 'projectTitle', 'title', 'callType',
           'hostUid', 'hostName', 'hostRole',
           'invitedUids', 'activeUids', 'participants', 'status',
-          'createdAt', 'endedAt'
+          'recordingUrl', 'recordingDurationSec', 'createdAt', 'endedAt'
         ]) &&
         isBoundedString(data.projectId, 1, 128) &&
         isBoundedString(data.projectTitle, 1, 150) &&
@@ -669,6 +693,10 @@ service cloud.firestore {
         data.participants is map &&
         data.participants.size() <= 50 &&
         data.status in ['active', 'ended'] &&
+        (!('recordingUrl' in data) || data.recordingUrl == null ||
+          isValidRecordingUrl(data.recordingUrl)) &&
+        (!('recordingDurationSec' in data) || data.recordingDurationSec == null ||
+          (data.recordingDurationSec is int && data.recordingDurationSec >= 0 && data.recordingDurationSec <= 86400)) &&
         (data.createdAt is timestamp || (data.createdAt is number && data.createdAt > 0)) &&
         (!('endedAt' in data) || data.endedAt == null ||
           data.endedAt is timestamp || (data.endedAt is number && data.endedAt > 0));
@@ -826,11 +854,30 @@ service cloud.firestore {
 
       // Project chat messages
       match /messages/{messageId} {
-        allow read: if isProjectParticipant(projectId);
+        allow read: if (
+          (!('channel' in resource.data) || resource.data.channel == null || resource.data.channel in ['group', 'staff_client']) &&
+          isProjectParticipant(projectId)
+        ) || (
+          resource.data.channel == 'client_admin' &&
+          isSignedIn() &&
+          projectExists(projectId) &&
+          (projectData(projectId).clientId == request.auth.uid || isAdmin())
+        ) || (
+          resource.data.channel == 'staff_admin' &&
+          isSignedIn() &&
+          projectExists(projectId) &&
+          (projectData(projectId).assignedStaffId == request.auth.uid || isAdmin())
+        );
 
         allow create: if isProjectParticipant(projectId) &&
           request.resource.data.senderUid == request.auth.uid &&
-          isValidProjectMessage(request.resource.data, projectId);
+          isValidProjectMessage(request.resource.data, projectId) &&
+          (
+            (!('channel' in request.resource.data) || request.resource.data.channel == null || request.resource.data.channel == 'group') ||
+            (request.resource.data.channel == 'staff_client' && (projectData(projectId).clientId == request.auth.uid || projectData(projectId).assignedStaffId == request.auth.uid)) ||
+            (request.resource.data.channel == 'client_admin' && (projectData(projectId).clientId == request.auth.uid || isAdmin())) ||
+            (request.resource.data.channel == 'staff_admin' && (projectData(projectId).assignedStaffId == request.auth.uid || isAdmin()))
+          );
 
         allow update, delete: if false;
       }
@@ -899,7 +946,12 @@ service cloud.firestore {
         areImmutableFieldsUnchanged([
           'projectId', 'projectTitle', 'callerUid', 'callerName', 'callerRole',
           'calleeUid', 'calleeName', 'callType', 'createdAt'
-        ]);
+        ]) &&
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly([
+            'status', 'offer', 'answer', 'screenSharingBy',
+            'durationSec', 'endedAt', 'recordingUrl', 'recordingDurationSec'
+          ]);
 
       allow delete: if isAdmin();
 
@@ -947,7 +999,13 @@ service cloud.firestore {
         request.resource.data.status in ['active', 'ended'] &&
         areImmutableFieldsUnchanged([
           'hostUid', 'hostName', 'hostRole', 'callType', 'createdAt'
-        ]);
+        ]) &&
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly([
+            'projectId', 'projectTitle', 'title', 'invitedUids',
+            'activeUids', 'participants', 'status', 'endedAt',
+            'recordingUrl', 'recordingDurationSec'
+          ]);
 
       allow delete: if isAdmin();
 

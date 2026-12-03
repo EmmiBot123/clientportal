@@ -367,6 +367,7 @@ class ProjectMessage {
   final String senderUid;
   final String senderName;
   final String senderRole;
+  final String channel;
   final String text;
   final String? imageUrl;
   final int createdAt;
@@ -377,6 +378,7 @@ class ProjectMessage {
     required this.senderUid,
     required this.senderName,
     required this.senderRole,
+    this.channel = 'group',
     required this.text,
     this.imageUrl,
     required this.createdAt,
@@ -389,6 +391,7 @@ class ProjectMessage {
       senderUid: (map['senderUid'] as String?) ?? '',
       senderName: (map['senderName'] as String?) ?? '',
       senderRole: (map['senderRole'] as String?) ?? 'client',
+      channel: (map['channel'] as String?) ?? 'group',
       text: (map['text'] as String?) ?? '',
       imageUrl: map['imageUrl'] as String?,
       createdAt: _asEpochMs(map['createdAt']),
@@ -483,6 +486,8 @@ class CallSession {
   final Map<String, dynamic>? offer;
   final Map<String, dynamic>? answer;
   final int? durationSec;
+  final String? recordingUrl;
+  final int? recordingDurationSec;
   final int createdAt;
 
   const CallSession({
@@ -499,6 +504,8 @@ class CallSession {
     this.offer,
     this.answer,
     this.durationSec,
+    this.recordingUrl,
+    this.recordingDurationSec,
     required this.createdAt,
   });
 
@@ -517,6 +524,8 @@ class CallSession {
       offer: map['offer'] as Map<String, dynamic>?,
       answer: map['answer'] as Map<String, dynamic>?,
       durationSec: (map['durationSec'] as num?)?.toInt(),
+      recordingUrl: map['recordingUrl'] as String?,
+      recordingDurationSec: (map['recordingDurationSec'] as num?)?.toInt(),
       createdAt: _asEpochMs(map['createdAt']),
     );
   }

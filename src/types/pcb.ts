@@ -121,12 +121,19 @@ export interface ReplyPreview {
   text: string;
 }
 
+export type ChatChannel =
+  | "staff_client"
+  | "client_admin"
+  | "staff_admin"
+  | "group";
+
 export interface ProjectMessage {
   id: string;
   projectId: string;
   senderUid: string;
   senderName: string;
   senderRole: UserRole;
+  channel?: ChatChannel;
   text: string;
   imageUrl?: string;
   replyTo?: ReplyPreview;
@@ -196,6 +203,8 @@ export interface CallSession {
   answer?: SessionDescriptionPayload;
   screenSharingBy?: string | null;
   durationSec?: number;
+  recordingUrl?: string;
+  recordingDurationSec?: number;
   createdAt: number;
   endedAt?: number;
 }
@@ -229,6 +238,8 @@ export interface GroupCallRoom {
   activeUids: string[];
   participants: Record<string, GroupCallParticipant>;
   status: "active" | "ended";
+  recordingUrl?: string;
+  recordingDurationSec?: number;
   createdAt: number;
   endedAt?: number;
 }

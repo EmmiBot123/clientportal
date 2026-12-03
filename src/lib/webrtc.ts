@@ -12,6 +12,7 @@ import {
   where,
   type Unsubscribe,
 } from "firebase/firestore";
+import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
 import { readDemoDb, subscribeDemoDb, writeDemoDb } from "@/lib/demo-store";
 import { getFirebaseServices } from "@/lib/firebase";
 import type {
@@ -285,6 +286,73 @@ export async function endCallSession(
     endedAt: now,
     ...(durationSec !== undefined ? { durationSec } : {}),
   });
+}
+
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(new Error("Failed to read recording blob"));
+    reader.readAsDataURL(blob);
+  });
+}
+
+export async function saveCallRecording(input: {
+  callId: string;
+  blob: Blob;
+  filename: string;
+  durationSec: number;
+}): Promise<string | null> {
+  const fb = getFirebaseServices();
+  const hasBucket = Boolean(
+    process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET?.trim()
+  );
+
+  let recordingUrl: string | null = null;
+  if (fb && hasBucket) {
+    try {
+      const storageRef = ref(
+        fb.storage,
+        `calls/${input.callId}/${Date.now()}-${input.filename}`
+      );
+      await uploadBytes(storageRef, input.blob);
+      recordingUrl = await getDownloadURL(storageRef);
+    } catch {
+      recordingUrl = null;
+    }
+  }
+
+  if (!recordingUrl && input.blob.size <= 250_000) {
+    try {
+      recordingUrl = await blobToDataUrl(input.blob);
+    } catch {
+      recordingUrl = null;
+    }
+  }
+
+  if (!recordingUrl) return null;
+
+  if (!fb) {
+    writeDemoDb((db) => ({
+      ...db,
+      calls: db.calls.map((c) =>
+        c.id === input.callId
+          ? {
+              ...c,
+              recordingUrl,
+              recordingDurationSec: input.durationSec,
+            }
+          : c
+      ),
+    }));
+    return recordingUrl;
+  }
+
+  await updateDoc(doc(fb.db, "calls", input.callId), {
+    recordingUrl,
+    recordingDurationSec: input.durationSec,
+  });
+  return recordingUrl;
 }
 
 export function subscribeProjectCalls(

@@ -1276,7 +1276,14 @@ export default function AdminDashboardPage() {
                       <Users className="h-3.5 w-3.5" aria-hidden="true" />
                       Group Call
                     </button>
-                    <ProjectReportButton project={inspectProject} images={inspectImages} />
+                    <ProjectReportButton
+                      project={inspectProject}
+                      images={inspectImages}
+                      messages={inspectMessages}
+                      calls={inspectCalls}
+                      groupCalls={inspectGroupCalls}
+                      includeStaffClientChat
+                    />
                     <button
                       type="button"
                       onClick={async () => {

@@ -3,15 +3,35 @@
 import React, { useState } from "react";
 import { FileText, Printer } from "lucide-react";
 import { ModalDialog } from "@/components/ModalDialog";
-import type { PcbProject, ProjectImage } from "@/types/pcb";
+import type {
+  CallSession,
+  GroupCallRoom,
+  PcbProject,
+  ProjectImage,
+  ProjectMessage,
+} from "@/types/pcb";
 
 interface ProjectReportButtonProps {
   project: PcbProject;
   images: ProjectImage[];
+  messages?: ProjectMessage[];
+  calls?: CallSession[];
+  groupCalls?: GroupCallRoom[];
+  includeStaffClientChat?: boolean;
 }
 
-export function ProjectReportButton({ project, images }: ProjectReportButtonProps) {
+export function ProjectReportButton({
+  project,
+  images,
+  messages = [],
+  calls = [],
+  groupCalls = [],
+  includeStaffClientChat = false,
+}: ProjectReportButtonProps) {
   const [open, setOpen] = useState(false);
+  const staffClientMessages = messages.filter(
+    (m) => (m.channel || "group") === "staff_client"
+  );
 
   return (
     <>
@@ -140,6 +160,92 @@ export function ProjectReportButton({ project, images }: ProjectReportButtonProp
                 </ul>
               )}
             </div>
+
+            {includeStaffClientChat ? (
+              <div>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--fg-muted)]">
+                  Staff ↔ Client Private Chat ({staffClientMessages.length})
+                </h3>
+                {staffClientMessages.length === 0 ? (
+                  <p className="mt-1 text-xs text-[var(--fg-muted)]">
+                    No private Staff ↔ Client messages recorded yet.
+                  </p>
+                ) : (
+                  <ul className="mt-1.5 max-h-60 space-y-1.5 overflow-y-auto rounded-lg border border-[var(--border-col)] bg-[var(--card-muted)]/35 p-3 text-xs">
+                    {staffClientMessages.map((m) => (
+                      <li key={m.id}>
+                        <span className="font-semibold">
+                          [{new Date(m.createdAt).toLocaleString()}] {m.senderName} ({m.senderRole}):
+                        </span>{" "}
+                        {m.text || (m.imageUrl ? "[Photo attached]" : "")}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ) : null}
+
+            {(calls.length > 0 || groupCalls.length > 0 || includeStaffClientChat) ? (
+              <div>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--fg-muted)]">
+                  Call Log &amp; Recordings ({calls.length + groupCalls.length})
+                </h3>
+                {calls.length === 0 && groupCalls.length === 0 ? (
+                  <p className="mt-1 text-xs text-[var(--fg-muted)]">
+                    No calls logged yet.
+                  </p>
+                ) : (
+                  <ul className="mt-1.5 space-y-2 text-xs">
+                    {calls.map((c) => (
+                      <li
+                        key={c.id}
+                        className="rounded-lg border border-[var(--border-col)] bg-[var(--card-muted)]/30 p-2.5"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span>
+                            <strong>{c.callerName} → {c.calleeName}</strong> ({c.callType}) •{" "}
+                            {c.status} • {c.durationSec !== undefined ? `${c.durationSec}s` : "—"}
+                          </span>
+                          <span className="text-[var(--fg-muted)]">
+                            {new Date(c.createdAt).toLocaleString()}
+                          </span>
+                        </div>
+                        {c.recordingUrl ? (
+                          <div className="mt-2 flex flex-wrap items-center gap-2">
+                            <audio controls src={c.recordingUrl} className="h-8 max-w-xs" />
+                            <a
+                              href={c.recordingUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              download
+                              className="text-sky-500 underline"
+                            >
+                              Download Recording
+                            </a>
+                          </div>
+                        ) : null}
+                      </li>
+                    ))}
+                    {groupCalls.map((g) => (
+                      <li
+                        key={g.id}
+                        className="rounded-lg border border-[var(--border-col)] bg-[var(--card-muted)]/30 p-2.5"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span>
+                            <strong>Group: {g.title}</strong> ({g.callType}) • Host: {g.hostName} •{" "}
+                            {g.status}
+                          </span>
+                          <span className="text-[var(--fg-muted)]">
+                            {new Date(g.createdAt).toLocaleString()}
+                          </span>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ) : null}
           </div>
         </div>
       </ModalDialog>

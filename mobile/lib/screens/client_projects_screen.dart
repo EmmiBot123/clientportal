@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../models/pcb_models.dart';
 import '../services/pcb_service.dart';
+import '../services/webrtc_service.dart';
 import 'project_detail_screen.dart';
 
 /// Displays all projects and per-project reports when an Admin taps a Client (or Staff) tile.
@@ -210,6 +212,87 @@ class ClientProjectsScreen extends StatelessWidget {
                 title: Text(h.stage, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                 subtitle: Text('${h.note} — ${h.updatedBy}'),
               ),
+            const Divider(height: 24),
+            const Text(
+              'Staff ↔ Client Private Chat',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 8),
+            StreamBuilder<List<ProjectMessage>>(
+              stream: PcbService().streamProjectMessages(
+                p.id,
+                channel: 'staff_client',
+              ),
+              builder: (_, snap) {
+                final msgs = snap.data ?? const [];
+                if (msgs.isEmpty) {
+                  return const Text(
+                    'No private Staff ↔ Client messages yet.',
+                    style: TextStyle(fontSize: 12, color: Color(0xFF52525B)),
+                  );
+                }
+                return Column(
+                  children: [
+                    for (final m in msgs)
+                      ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          '${m.senderName} (${m.senderRole})',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        subtitle: Text(m.text),
+                      ),
+                  ],
+                );
+              },
+            ),
+            const Divider(height: 24),
+            const Text(
+              'Call Log & Recordings',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 8),
+            StreamBuilder<List<CallSession>>(
+              stream: WebRtcSignalingService().streamProjectCalls(p.id),
+              builder: (_, snap) {
+                final calls = snap.data ?? const [];
+                if (calls.isEmpty) {
+                  return const Text(
+                    'No calls logged yet.',
+                    style: TextStyle(fontSize: 12, color: Color(0xFF52525B)),
+                  );
+                }
+                return Column(
+                  children: [
+                    for (final c in calls)
+                      ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          '${c.callerName} → ${c.calleeName} (${c.callType})',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        subtitle: Text('${c.status} • ${c.durationSec ?? 0}s'),
+                        trailing: c.recordingUrl != null
+                            ? TextButton.icon(
+                                onPressed: () =>
+                                    launchUrl(Uri.parse(c.recordingUrl!)),
+                                icon: const Icon(Icons.play_circle_outline, size: 16),
+                                label: const Text('Recording'),
+                              )
+                            : null,
+                      ),
+                  ],
+                );
+              },
+            ),
           ],
         ),
       ),

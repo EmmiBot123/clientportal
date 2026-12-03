@@ -12,10 +12,11 @@ import {
   X,
 } from "lucide-react";
 import { ModalDialog } from "@/components/ModalDialog";
-import { sendProjectMessage } from "@/lib/pcb-service";
+import { sendProjectMessage, subscribeProjectMessages } from "@/lib/pcb-service";
 import type {
   AppUser,
   CallType,
+  ChatChannel,
   PcbProject,
   ProjectMessage,
   ReplyPreview,
@@ -24,7 +25,7 @@ import type {
 interface ProjectChatProps {
   project: PcbProject;
   currentUser: AppUser;
-  messages: ProjectMessage[];
+  messages?: ProjectMessage[];
   onStartCall?: (callType: CallType) => void;
 }
 
@@ -55,9 +56,13 @@ function getDayKey(ts: number): string {
 export function ProjectChat({
   project,
   currentUser,
-  messages,
+  messages: externalMessages,
   onStartCall,
 }: ProjectChatProps) {
+  const defaultChannel: ChatChannel =
+    currentUser.role === "admin" ? "group" : "staff_client";
+  const [activeChannel, setActiveChannel] = useState<ChatChannel>(defaultChannel);
+  const [subscribedMessages, setSubscribedMessages] = useState<ProjectMessage[]>([]);
   const [text, setText] = useState("");
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
@@ -68,6 +73,47 @@ export function ProjectChat({
   const listRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const inputId = useId();
+
+  useEffect(() => {
+    if (externalMessages) return;
+    return subscribeProjectMessages(
+      project.id,
+      setSubscribedMessages,
+      activeChannel
+    );
+  }, [externalMessages, project.id, activeChannel]);
+
+  const messages = React.useMemo(() => {
+    if (externalMessages) {
+      return externalMessages.filter(
+        (m) => (m.channel || "group") === activeChannel
+      );
+    }
+    return subscribedMessages;
+  }, [externalMessages, subscribedMessages, activeChannel]);
+
+  const channelTabs: Array<{ id: ChatChannel; label: string }> =
+    currentUser.role === "client"
+      ? [
+          { id: "staff_client", label: "Staff Chat" },
+          { id: "client_admin", label: "Admin Chat" },
+          { id: "group", label: "Group Chat" },
+        ]
+      : currentUser.role === "staff"
+      ? [
+          { id: "staff_client", label: "Client Chat" },
+          { id: "staff_admin", label: "Admin Chat" },
+          { id: "group", label: "Group Chat" },
+        ]
+      : [
+          { id: "group", label: "Group Chat" },
+          { id: "client_admin", label: "Client Chat" },
+          { id: "staff_admin", label: "Staff Chat" },
+          { id: "staff_client", label: "Staff ↔ Client (Oversight)" },
+        ];
+
+  const isReadOnlyOversight =
+    currentUser.role === "admin" && activeChannel === "staff_client";
 
   useEffect(() => {
     const el = listRef.current;
@@ -83,20 +129,32 @@ export function ProjectChat({
   }, [photoPreview]);
 
   const peerName =
-    currentUser.role === "admin"
+    activeChannel === "group"
+      ? `${project.title} — Group`
+      : activeChannel === "client_admin"
+      ? currentUser.role === "client"
+        ? "Admin Support"
+        : project.clientName
+      : activeChannel === "staff_admin"
+      ? currentUser.role === "staff"
+        ? "Admin Desk"
+        : project.assignedStaffName || "Unassigned Staff"
+      : currentUser.role === "admin"
       ? `${project.clientName} ↔ ${project.assignedStaffName || "Unassigned Staff"}`
       : currentUser.role === "client"
       ? project.assignedStaffName || "Aronlabz Engineering Desk"
       : project.clientName;
 
   const peerSub =
-    currentUser.role === "admin"
-      ? `Client & Staff Chat • ${project.stage}`
-      : currentUser.role === "client"
-      ? project.assignedStaffId
-        ? `Assigned Engineer • ${project.stage}`
-        : "Awaiting engineer assignment"
-      : `Client • ${project.stage}`;
+    activeChannel === "group"
+      ? `Admin, Client & Staff • ${project.stage}`
+      : activeChannel === "client_admin"
+      ? `Private Client ↔ Admin • ${project.stage}`
+      : activeChannel === "staff_admin"
+      ? `Private Staff ↔ Admin • ${project.stage}`
+      : currentUser.role === "admin"
+      ? `Private Staff ↔ Client (Read-only) • ${project.stage}`
+      : `Private Staff ↔ Client • ${project.stage}`;
 
   const canCall =
     Boolean(onStartCall) &&
@@ -128,6 +186,7 @@ export function ProjectChat({
         project,
         sender: currentUser,
         text: trimmed,
+        channel: activeChannel,
         imageFile: photoFile,
         replyTo,
       });
@@ -223,6 +282,27 @@ export function ProjectChat({
               </button>
             ) : null}
           </div>
+        </div>
+
+        {/* Channel switcher */}
+        <div className="flex flex-wrap gap-1.5 border-b border-[var(--border-col)] bg-[#f8f9fa] px-3 py-2 dark:bg-[#182229]">
+          {channelTabs.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => {
+                setActiveChannel(tab.id);
+                setReplyTo(null);
+              }}
+              className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                activeChannel === tab.id
+                  ? "bg-emerald-600 text-white shadow-xs"
+                  : "bg-white/80 text-slate-700 hover:bg-white dark:bg-[#202c33] dark:text-slate-300"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
 
         {/* WhatsApp-style scrollable chat canvas */}
@@ -419,6 +499,11 @@ export function ProjectChat({
         ) : null}
 
         {/* WhatsApp-style pill composer */}
+        {isReadOnlyOversight ? (
+          <div className="border-t border-[var(--border-col)] bg-[#f0f2f5] px-4 py-3 text-center text-xs font-medium text-slate-600 dark:bg-[#202c33] dark:text-slate-300">
+            Admin Oversight — Private Staff ↔ Client chat is read-only here. Use Group, Client, or Staff tabs to message.
+          </div>
+        ) : (
         <form
           onSubmit={handleSubmit}
           className="flex items-center gap-2 border-t border-[var(--border-col)] bg-[#f0f2f5] px-3 py-2.5 dark:bg-[#202c33]"
@@ -468,6 +553,7 @@ export function ProjectChat({
             <Send className="h-4 w-4" aria-hidden="true" />
           </button>
         </form>
+        )}
       </div>
 
       <ModalDialog

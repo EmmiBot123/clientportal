@@ -112,7 +112,18 @@ export function CallHistoryList({
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {c.recordingUrl ? (
+                <a
+                  href={c.recordingUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  download
+                  className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 px-2.5 py-0.5 text-[10px] font-semibold text-sky-500 hover:bg-sky-500/25"
+                >
+                  Recording ({formatSec(c.recordingDurationSec ?? c.durationSec)})
+                </a>
+              ) : null}
               <span className="font-mono font-semibold">
                 {formatSec(c.durationSec)}
               </span>

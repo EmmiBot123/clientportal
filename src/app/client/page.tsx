@@ -148,7 +148,7 @@ export default function ClientPortalPage() {
   useEffect(() => {
     const projectId = selectedProject?.id || null;
     const unsubImg = subscribeProjectImages(projectId, setImages);
-    const unsubMsg = subscribeProjectMessages(projectId, setMessages);
+    const unsubMsg = subscribeProjectMessages(projectId, setMessages, "staff_client");
     const unsubMeet = subscribeProjectMeetings(projectId, setMeetings);
     const unsubCalls = subscribeProjectCalls(projectId, user, setCalls);
     const unsubGroupCalls = subscribeProjectGroupCalls(projectId, user, setGroupCalls);
@@ -640,7 +640,6 @@ export default function ClientPortalPage() {
                     <ProjectChat
                       project={selectedProject}
                       currentUser={user}
-                      messages={messages}
                       onStartCall={(callType) => {
                         if (!selectedProject.assignedStaffId) return;
                         setOutgoingCall({

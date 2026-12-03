@@ -26,6 +26,7 @@ import {
   endCallSession,
   hasTurnConfigured,
   ICE_SERVERS,
+  saveCallRecording,
   subscribeCallSession,
   subscribeIceCandidates,
   subscribeIncomingCalls,
@@ -94,6 +95,13 @@ export function CallModal({
   const audioCtxRef = useRef<AudioContext | null>(null);
   const recordingSecRef = useRef(0);
   const sessionTitleRef = useRef("Aronlabz Call");
+  const activeCallIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (activeCallId) {
+      activeCallIdRef.current = activeCallId;
+    }
+  }, [activeCallId]);
 
   const localVideoRef = useRef<HTMLVideoElement | null>(null);
   const remoteVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -694,20 +702,30 @@ export function CallModal({
             .slice(0, 32);
           const url = URL.createObjectURL(blob);
           const dur = recordingSecRef.current;
+          const filename = `${safeName || "aronlabz-call"}-${new Date()
+            .toISOString()
+            .slice(0, 19)
+            .replace(/[:T]/g, "-")}.${ext}`;
           setRecordings((prev) => [
             {
               id: `rec-${Date.now()}`,
               url,
-              filename: `${safeName || "aronlabz-call"}-${new Date()
-                .toISOString()
-                .slice(0, 19)
-                .replace(/[:T]/g, "-")}.${ext}`,
+              filename,
               hasVideo,
               durationSec: dur,
               createdAt: Date.now(),
             },
             ...prev,
           ]);
+          const callIdForSave = activeCallIdRef.current;
+          if (callIdForSave) {
+            void saveCallRecording({
+              callId: callIdForSave,
+              blob,
+              filename,
+              durationSec: dur,
+            });
+          }
         }
         recordingSecRef.current = 0;
         setRecordingSec(0);

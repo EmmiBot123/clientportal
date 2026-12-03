@@ -44,6 +44,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen>
 
   late TabController _tabs;
   late String _nextStage;
+  late String _activeChannel;
   String _shipStatus = 'preparing';
   bool _busy = false;
 
@@ -55,6 +56,8 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen>
       vsync: this,
       initialIndex: widget.initialTabIndex.clamp(0, 4),
     );
+    _activeChannel =
+        widget.currentUser.role == 'admin' ? 'group' : 'staff_client';
     _nextStage = widget.initialProject.stage;
     _courierCtrl.text = widget.initialProject.shippingInfo?.courier ?? '';
     _trackingCtrl.text =
@@ -632,15 +635,55 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen>
   }
 
   Widget _buildChatTab(PcbProject project) {
+    final role = widget.currentUser.role;
+    final channels = role == 'client'
+        ? const [
+            ('staff_client', 'Staff Chat'),
+            ('client_admin', 'Admin Chat'),
+            ('group', 'Group Chat'),
+          ]
+        : role == 'staff'
+            ? const [
+                ('staff_client', 'Client Chat'),
+                ('staff_admin', 'Admin Chat'),
+                ('group', 'Group Chat'),
+              ]
+            : const [
+                ('group', 'Group Chat'),
+                ('client_admin', 'Client Chat'),
+                ('staff_admin', 'Staff Chat'),
+                ('staff_client', 'Staff ↔ Client'),
+              ];
+
+    final isReadOnlyOversight =
+        role == 'admin' && _activeChannel == 'staff_client';
+
     return Column(
       children: [
-        if (widget.currentUser.role == 'admin')
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+          child: Row(
+            children: [
+              for (final ch in channels)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    label: Text(ch.$2),
+                    selected: _activeChannel == ch.$1,
+                    onSelected: (_) => setState(() => _activeChannel = ch.$1),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        if (isReadOnlyOversight)
           Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             color: const Color(0xFFECFDF5),
             child: Text(
-              'Client: ${project.clientName} ↔ Staff: ${project.assignedStaffName ?? 'Unassigned'}',
+              'Admin Oversight (Read-only): ${project.clientName} ↔ ${project.assignedStaffName ?? 'Unassigned'}',
               style: const TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
@@ -650,7 +693,10 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen>
           ),
         Expanded(
           child: StreamBuilder<List<ProjectMessage>>(
-            stream: _pcb.streamProjectMessages(project.id),
+            stream: _pcb.streamProjectMessages(
+              project.id,
+              channel: _activeChannel,
+            ),
             builder: (_, snap) {
               final msgs = snap.data ?? const [];
               if (msgs.isEmpty) {
@@ -704,6 +750,19 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen>
             },
           ),
         ),
+        if (isReadOnlyOversight)
+          const SafeArea(
+            top: false,
+            child: Padding(
+              padding: EdgeInsets.all(12),
+              child: Text(
+                'Private Staff ↔ Client chat is read-only for Admin. Switch to Group, Client, or Staff tab to reply.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12, color: Color(0xFF52525B)),
+              ),
+            ),
+          )
+        else
         SafeArea(
           top: false,
           child: Padding(
@@ -724,6 +783,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen>
                       project: project,
                       sender: widget.currentUser,
                       text: _msgCtrl.text,
+                      channel: _activeChannel,
                       imageBytes: bytes,
                     );
                     _msgCtrl.clear();
@@ -747,6 +807,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen>
                       project: project,
                       sender: widget.currentUser,
                       text: text,
+                      channel: _activeChannel,
                     );
                   },
                   icon: const Icon(Icons.send),
@@ -796,6 +857,17 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen>
                         ),
                         title: Text('${c.callerName} → ${c.calleeName}'),
                         subtitle: Text('${c.status} • ${c.durationSec ?? 0}s'),
+                        trailing: c.recordingUrl != null
+                            ? IconButton(
+                                tooltip: 'Open Recording',
+                                icon: const Icon(
+                                  Icons.play_circle_outline,
+                                  color: Color(0xFF059669),
+                                ),
+                                onPressed: () =>
+                                    launchUrl(Uri.parse(c.recordingUrl!)),
+                              )
+                            : null,
                       ),
                     ),
                   )

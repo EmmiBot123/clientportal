@@ -56,18 +56,21 @@ class PcbService {
         );
   }
 
-  Stream<List<ProjectMessage>> streamProjectMessages(String projectId) {
-    return _db
-        .collection('projects')
-        .doc(projectId)
-        .collection('messages')
-        .orderBy('createdAt', descending: false)
-        .snapshots()
-        .map(
-          (snap) => snap.docs
-              .map((d) => ProjectMessage.fromMap(d.data(), d.id))
-              .toList(),
-        );
+  Stream<List<ProjectMessage>> streamProjectMessages(
+    String projectId, {
+    String? channel,
+  }) {
+    final col = _db.collection('projects').doc(projectId).collection('messages');
+    final query = channel != null
+        ? col.where('channel', isEqualTo: channel)
+        : col.orderBy('createdAt', descending: false);
+    return query.snapshots().map((snap) {
+      final list = snap.docs
+          .map((d) => ProjectMessage.fromMap(d.data(), d.id))
+          .toList();
+      list.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+      return list;
+    });
   }
 
   Stream<List<ProjectMeeting>> streamProjectMeetings(String projectId) {
@@ -363,6 +366,7 @@ class PcbService {
     required PcbProject project,
     required AppUser sender,
     required String text,
+    String channel = 'group',
     Uint8List? imageBytes,
   }) async {
     final trimmed = text.trim();
@@ -373,6 +377,7 @@ class PcbService {
       'senderUid': sender.uid,
       'senderName': sender.name,
       'senderRole': sender.role,
+      'channel': channel,
       'text': trimmed.isNotEmpty ? trimmed : 'Shared an image',
       'createdAt': now,
     };

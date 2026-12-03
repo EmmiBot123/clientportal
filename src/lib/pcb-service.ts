@@ -37,6 +37,7 @@ import {
   type AppNotification,
   type AppUser,
   type CallType,
+  type ChatChannel,
   type DfmChecklistItem,
   type ImageAnnotation,
   type MeetingStatus,
@@ -267,7 +268,8 @@ export function subscribeProjectImages(
 
 export function subscribeProjectMessages(
   projectId: string | null,
-  cb: (messages: ProjectMessage[]) => void
+  cb: (messages: ProjectMessage[]) => void,
+  channel?: ChatChannel
 ): Unsubscribe {
   if (!projectId) {
     cb([]);
@@ -277,21 +279,35 @@ export function subscribeProjectMessages(
   const fb = getFirebaseServices();
   if (!fb) {
     const emit = () => {
-      const msgs = readDemoDb().messages.filter((m) => m.projectId === projectId);
+      const msgs = readDemoDb().messages.filter((m) => {
+        if (m.projectId !== projectId) return false;
+        if (!channel) return true;
+        return (m.channel || "group") === channel;
+      });
       cb([...msgs].sort((a, b) => a.createdAt - b.createdAt));
     };
     emit();
     return subscribeDemoDb(emit);
   }
 
-  const q = query(
-    collection(fb.db, "projects", projectId, "messages"),
-    orderBy("createdAt", "asc")
-  );
+  const q = channel
+    ? query(
+        collection(fb.db, "projects", projectId, "messages"),
+        where("channel", "==", channel)
+      )
+    : query(
+        collection(fb.db, "projects", projectId, "messages"),
+        orderBy("createdAt", "asc")
+      );
   return onSnapshot(
     q,
     (snap) => {
-      cb(snap.docs.map((d) => ({ ...(d.data() as ProjectMessage), id: d.id })));
+      const list = snap.docs.map((d) => ({
+        ...(d.data() as ProjectMessage),
+        id: d.id,
+      }));
+      list.sort((a, b) => a.createdAt - b.createdAt);
+      cb(list);
     },
     (err) => logSnapshotError("messages", err)
   );
@@ -766,12 +782,14 @@ export async function sendProjectMessage(input: {
   project: PcbProject;
   sender: AppUser;
   text: string;
+  channel?: ChatChannel;
   imageFile?: File | null;
   replyTo?: ReplyPreview | null;
 }): Promise<void> {
   const text = input.text.trim();
   if (!text && !input.imageFile) return;
   const now = Date.now();
+  const channel: ChatChannel = input.channel || "group";
   const fb = getFirebaseServices();
 
   let imageUrl: string | undefined;
@@ -789,6 +807,36 @@ export async function sendProjectMessage(input: {
   }
 
   const previewBody = text || "📷 Shared an image";
+  const targets: Array<{ role: UserRole; uid: string | null }> = [];
+  if (channel === "staff_client") {
+    if (input.sender.role === "client" && input.project.assignedStaffId) {
+      targets.push({ role: "staff", uid: input.project.assignedStaffId });
+    } else if (input.sender.role === "staff") {
+      targets.push({ role: "client", uid: input.project.clientId });
+    }
+  } else if (channel === "client_admin") {
+    if (input.sender.role === "client") {
+      targets.push({ role: "admin", uid: null });
+    } else if (input.sender.role === "admin") {
+      targets.push({ role: "client", uid: input.project.clientId });
+    }
+  } else if (channel === "staff_admin") {
+    if (input.sender.role === "staff") {
+      targets.push({ role: "admin", uid: null });
+    } else if (input.sender.role === "admin" && input.project.assignedStaffId) {
+      targets.push({ role: "staff", uid: input.project.assignedStaffId });
+    }
+  } else {
+    if (input.sender.role !== "client") {
+      targets.push({ role: "client", uid: input.project.clientId });
+    }
+    if (input.sender.role !== "staff" && input.project.assignedStaffId) {
+      targets.push({ role: "staff", uid: input.project.assignedStaffId });
+    }
+    if (input.sender.role !== "admin") {
+      targets.push({ role: "admin", uid: null });
+    }
+  }
 
   if (!fb) {
     const msg: ProjectMessage = {
@@ -797,38 +845,30 @@ export async function sendProjectMessage(input: {
       senderUid: input.sender.uid,
       senderName: input.sender.name,
       senderRole: input.sender.role,
+      channel,
       text,
       ...(imageUrl ? { imageUrl } : {}),
       ...(input.replyTo ? { replyTo: input.replyTo } : {}),
       createdAt: now,
     };
 
-    const targetUid =
-      input.sender.role === "client"
-        ? input.project.assignedStaffId
-        : input.project.clientId;
-    const targetRole: UserRole =
-      input.sender.role === "client" ? "staff" : "client";
-
-    const notif: AppNotification | null = targetUid
-      ? {
-          id: makeId("notif"),
-          recipientRole: targetRole,
-          recipientUid: targetUid,
-          projectId: input.project.id,
-          projectTitle: input.project.title,
-          title: `Message from ${input.sender.name}`,
-          body: previewBody.slice(0, 110),
-          type: "new_message",
-          read: false,
-          createdAt: now,
-        }
-      : null;
+    const notifs: AppNotification[] = targets.map((t) => ({
+      id: makeId("notif"),
+      recipientRole: t.role,
+      recipientUid: t.uid,
+      projectId: input.project.id,
+      projectTitle: input.project.title,
+      title: `Message from ${input.sender.name}`,
+      body: previewBody.slice(0, 110),
+      type: "new_message",
+      read: false,
+      createdAt: now,
+    }));
 
     writeDemoDb((db) => ({
       ...db,
       messages: [...db.messages, msg],
-      notifications: notif ? [notif, ...db.notifications] : db.notifications,
+      notifications: [...notifs, ...db.notifications],
     }));
     return;
   }
@@ -838,6 +878,7 @@ export async function sendProjectMessage(input: {
     senderUid: input.sender.uid,
     senderName: input.sender.name,
     senderRole: input.sender.role,
+    channel,
     text,
     ...(imageUrl ? { imageUrl } : {}),
     ...(input.replyTo ? { replyTo: input.replyTo } : {}),
@@ -845,17 +886,10 @@ export async function sendProjectMessage(input: {
     serverTs: serverTimestamp(),
   });
 
-  const targetUid =
-    input.sender.role === "client"
-      ? input.project.assignedStaffId
-      : input.project.clientId;
-  const targetRole: UserRole =
-    input.sender.role === "client" ? "staff" : "client";
-
-  if (targetUid) {
+  for (const t of targets) {
     await addDoc(collection(fb.db, "notifications"), {
-      recipientRole: targetRole,
-      recipientUid: targetUid,
+      recipientRole: t.role,
+      recipientUid: t.uid,
       projectId: input.project.id,
       projectTitle: input.project.title,
       title: `Message from ${input.sender.name}`,
