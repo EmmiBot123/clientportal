@@ -143,7 +143,8 @@ async function compressImageToDataUrl(
 }
 
 const useFirebaseStorage =
-  process.env.NEXT_PUBLIC_ENABLE_FIREBASE_STORAGE === "true";
+  process.env.NEXT_PUBLIC_ENABLE_FIREBASE_STORAGE !== "false" &&
+  Boolean(process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET?.trim());
 
 function logSnapshotError(scope: string, err: unknown) {
   if (!getFirebaseServices()?.auth.currentUser) return;
@@ -433,20 +434,27 @@ export async function createPcbRequest(input: {
   const projectRef = doc(collection(fb.db, "projects"));
   if (input.attachmentFiles?.length) {
     for (const file of input.attachmentFiles) {
+      let uploadedUrl: string | null = null;
       if (useFirebaseStorage) {
-        const storageRef = ref(
-          fb.storage,
-          `projects/${projectRef.id}/attachments/${now}-${file.name}`
-        );
-        await uploadBytes(storageRef, file);
-        const url = await getDownloadURL(storageRef);
-        attachments.push({ name: file.name, url });
-      } else if (file.size <= 250 * 1024) {
+        try {
+          const storageRef = ref(
+            fb.storage,
+            `projects/${projectRef.id}/attachments/${now}-${file.name}`
+          );
+          await uploadBytes(storageRef, file);
+          uploadedUrl = await getDownloadURL(storageRef);
+        } catch {
+          uploadedUrl = null;
+        }
+      }
+      if (uploadedUrl) {
+        attachments.push({ name: file.name, url: uploadedUrl });
+      } else if (file.size <= 280 * 1024) {
         const dataUrl = await fileToDataUrl(file);
         attachments.push({ name: file.name.slice(0, 280), url: dataUrl });
       } else {
         attachments.push({
-          name: `${file.name.slice(0, 240)} (>250KB — share during call)`,
+          name: `${file.name.slice(0, 240)} (>280KB — enable Firebase Storage)`,
           url: "#",
         });
       }
@@ -741,15 +749,20 @@ export async function uploadProjectImage(input: {
     return;
   }
 
-  let url: string;
+  let url: string | null = null;
   if (useFirebaseStorage) {
-    const storageRef = ref(
-      fb.storage,
-      `projects/${input.project.id}/images/${now}-${input.file.name}`
-    );
-    await uploadBytes(storageRef, input.file);
-    url = await getDownloadURL(storageRef);
-  } else {
+    try {
+      const storageRef = ref(
+        fb.storage,
+        `projects/${input.project.id}/images/${now}-${input.file.name}`
+      );
+      await uploadBytes(storageRef, input.file);
+      url = await getDownloadURL(storageRef);
+    } catch {
+      url = null;
+    }
+  }
+  if (!url) {
     url = await compressImageToDataUrl(input.file);
   }
 
@@ -795,13 +808,18 @@ export async function sendProjectMessage(input: {
   let imageUrl: string | undefined;
   if (input.imageFile) {
     if (fb && useFirebaseStorage) {
-      const storageRef = ref(
-        fb.storage,
-        `projects/${input.project.id}/chat/${now}-${input.imageFile.name}`
-      );
-      await uploadBytes(storageRef, input.imageFile);
-      imageUrl = await getDownloadURL(storageRef);
-    } else {
+      try {
+        const storageRef = ref(
+          fb.storage,
+          `projects/${input.project.id}/chat/${now}-${input.imageFile.name}`
+        );
+        await uploadBytes(storageRef, input.imageFile);
+        imageUrl = await getDownloadURL(storageRef);
+      } catch {
+        imageUrl = undefined;
+      }
+    }
+    if (!imageUrl) {
       imageUrl = await compressImageToDataUrl(input.imageFile);
     }
   }

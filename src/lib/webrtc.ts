@@ -299,6 +299,7 @@ function blobToDataUrl(blob: Blob): Promise<string> {
 
 export async function saveCallRecording(input: {
   callId: string;
+  projectId?: string;
   blob: Blob;
   filename: string;
   durationSec: number;
@@ -311,10 +312,10 @@ export async function saveCallRecording(input: {
   let recordingUrl: string | null = null;
   if (fb && hasBucket) {
     try {
-      const storageRef = ref(
-        fb.storage,
-        `calls/${input.callId}/${Date.now()}-${input.filename}`
-      );
+      const storagePath = input.projectId
+        ? `projects/${input.projectId}/calls/${input.callId}/${Date.now()}-${input.filename}`
+        : `calls/${input.callId}/${Date.now()}-${input.filename}`;
+      const storageRef = ref(fb.storage, storagePath);
       await uploadBytes(storageRef, input.blob);
       recordingUrl = await getDownloadURL(storageRef);
     } catch {

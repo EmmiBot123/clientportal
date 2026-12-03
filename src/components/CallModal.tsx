@@ -96,12 +96,18 @@ export function CallModal({
   const recordingSecRef = useRef(0);
   const sessionTitleRef = useRef("Aronlabz Call");
   const activeCallIdRef = useRef<string | null>(null);
+  const activeProjectIdRef = useRef<string | undefined>(undefined);
 
   useEffect(() => {
     if (activeCallId) {
       activeCallIdRef.current = activeCallId;
     }
   }, [activeCallId]);
+
+  useEffect(() => {
+    const pid = session?.projectId || outgoingTarget?.project.id;
+    if (pid) activeProjectIdRef.current = pid;
+  }, [session?.projectId, outgoingTarget?.project.id]);
 
   const localVideoRef = useRef<HTMLVideoElement | null>(null);
   const remoteVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -721,6 +727,7 @@ export function CallModal({
           if (callIdForSave) {
             void saveCallRecording({
               callId: callIdForSave,
+              projectId: activeProjectIdRef.current,
               blob,
               filename,
               durationSec: dur,
