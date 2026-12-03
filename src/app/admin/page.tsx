@@ -133,6 +133,7 @@ export default function AdminDashboardPage() {
   const [adminTab, setAdminTab] = useState<"requests" | "team" | "activity">("requests");
   const [userSearch, setUserSearch] = useState("");
   const [userRoleFilter, setUserRoleFilter] = useState<"all" | UserRole>("all");
+  const [selectedMemberForProjects, setSelectedMemberForProjects] = useState<AppUser | null>(null);
 
   const tableCaptionId = useId();
   const staffSelectId = useId();
@@ -920,7 +921,13 @@ export default function AdminDashboardPage() {
               >
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="truncate text-sm font-semibold">{member.name}</p>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedMemberForProjects(member)}
+                      className="truncate text-left text-sm font-semibold hover:text-emerald-600 hover:underline"
+                    >
+                      {member.name}
+                    </button>
                     <span
                       className={`rounded px-1.5 py-0.5 text-[10px] font-semibold capitalize ${
                         member.availability === "in_call"
@@ -1352,6 +1359,86 @@ export default function AdminDashboardPage() {
                 messages={inspectMessages}
               />
             </div>
+          </div>
+        ) : null}
+      </ModalDialog>
+
+      <ModalDialog
+        open={Boolean(selectedMemberForProjects)}
+        onClose={() => setSelectedMemberForProjects(null)}
+        title={
+          selectedMemberForProjects
+            ? `${selectedMemberForProjects.name} — Projects & Reports`
+            : "User Projects"
+        }
+        subtitle={
+          selectedMemberForProjects
+            ? `${selectedMemberForProjects.email} (${selectedMemberForProjects.role})`
+            : undefined
+        }
+        maxWidthClass="w-full max-w-3xl"
+      >
+        {selectedMemberForProjects ? (
+          <div className="space-y-3">
+            {(() => {
+              const memberProjects = projects.filter((p) =>
+                selectedMemberForProjects.role === "staff"
+                  ? p.assignedStaffId === selectedMemberForProjects.uid
+                  : p.clientId === selectedMemberForProjects.uid
+              );
+              if (memberProjects.length === 0) {
+                return (
+                  <p className="rounded-lg border border-dashed border-[var(--border-col)] p-6 text-center text-xs text-[var(--fg-muted)]">
+                    No projects found for {selectedMemberForProjects.name}.
+                  </p>
+                );
+              }
+              return memberProjects.map((p) => {
+                const dfm = p.dfmChecklist || [];
+                const dfmPassed = dfm.filter((d) => d.checked).length;
+                return (
+                  <div
+                    key={p.id}
+                    className="rounded-lg border border-[var(--border-col)] bg-[var(--card-muted)]/30 p-4 text-xs"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-semibold">{p.title}</p>
+                        <p className="mt-0.5 text-[var(--fg-muted)]">
+                          Stage: <strong>{p.stage}</strong> • Staff:{" "}
+                          {p.assignedStaffName || "Unassigned"} • Qty{" "}
+                          {p.pcbSpecs.quantity}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedMemberForProjects(null);
+                          setInspectProject(p);
+                        }}
+                        className="rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-700"
+                      >
+                        Inspect &amp; Report
+                      </button>
+                    </div>
+                    <div className="mt-2 flex flex-wrap gap-3 text-[11px] text-[var(--fg-muted)]">
+                      <span>
+                        Quote:{" "}
+                        {p.quotedAmount !== undefined
+                          ? `${p.currency || "INR"} ${p.quotedAmount.toLocaleString()} (${p.quoteStatus || "pending"})`
+                          : "Pending"}
+                      </span>
+                      <span>
+                        DFM: {dfm.length > 0 ? `${dfmPassed}/${dfm.length}` : "Default"}
+                      </span>
+                      <span>
+                        Shipping: {p.shippingInfo ? `${p.shippingInfo.courier} (${p.shippingInfo.status})` : "Not shipped"}
+                      </span>
+                    </div>
+                  </div>
+                );
+              });
+            })()}
           </div>
         ) : null}
       </ModalDialog>

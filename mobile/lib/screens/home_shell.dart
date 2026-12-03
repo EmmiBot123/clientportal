@@ -6,6 +6,7 @@ import '../services/auth_service.dart';
 import '../services/pcb_service.dart';
 import '../services/webrtc_service.dart';
 import '../widgets/call_screen.dart';
+import 'client_projects_screen.dart';
 import 'project_detail_screen.dart';
 
 /// Role-aware mobile shell automatically rendering Client, Staff, or Admin dashboard.
@@ -332,6 +333,16 @@ class _HomeShellState extends State<HomeShell> {
         for (final u in allUsers)
           Card(
             child: ListTile(
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => ClientProjectsScreen(
+                    targetUser: u,
+                    adminUser: widget.user,
+                    allUsers: allUsers,
+                  ),
+                ),
+              ),
               title: Text(u.name),
               subtitle: Text('${u.email} • ${u.role.toUpperCase()}'),
               trailing: u.uid != widget.user.uid
