@@ -292,7 +292,7 @@ export default function AdminDashboardPage() {
           <p className="mt-2 text-sm text-[var(--fg-muted)]">
             {isDemoMode
               ? "Use the Demo Role switcher in the top bar and select Admin to manage PCB assignments."
-              : "Sign in with an Admin account to assign engineers and oversee Aronlabz PCB projects."}
+              : "Sign in with an Admin account to assign engineers and oversee TraceSync PCB projects."}
           </p>
           <Link
             href="/auth"
@@ -859,7 +859,7 @@ export default function AdminDashboardPage() {
                     type="button"
                     onClick={() => {
                       const loginUrl = window.location.href.replace(/\/admin\/?$/, "/auth");
-                      const msg = `Welcome to Aronlabz!\nLogin URL: ${loginUrl}\nEmail: ${createdCreds.email}\nTemporary Password: ${createdCreds.tempPassword}\n(You will be asked to change this password on your first sign-in.)`;
+                      const msg = `Welcome to TraceSync!\nLogin URL: ${loginUrl}\nEmail: ${createdCreds.email}\nTemporary Password: ${createdCreds.tempPassword}\n(You will be asked to change this password on your first sign-in.)`;
                       void navigator.clipboard?.writeText(msg);
                       setStaffFeedback("Copied login credentials to clipboard!");
                     }}
@@ -874,7 +874,7 @@ export default function AdminDashboardPage() {
                         typeof window !== "undefined"
                           ? window.location.href.replace(/\/admin\/?$/, "/auth")
                           : "https://emmibot123.github.io/clientportal/auth/";
-                      const msg = `Welcome to Aronlabz!\nLogin URL: ${loginUrl}\nEmail: ${createdCreds.email}\nTemporary Password: ${createdCreds.tempPassword}\n(You will be asked to change this password on your first sign-in.)`;
+                      const msg = `Welcome to TraceSync!\nLogin URL: ${loginUrl}\nEmail: ${createdCreds.email}\nTemporary Password: ${createdCreds.tempPassword}\n(You will be asked to change this password on your first sign-in.)`;
                       const digits = (createdCreds.phone || "").replace(/[^0-9]/g, "");
                       return digits
                         ? `https://wa.me/${digits}?text=${encodeURIComponent(msg)}`
@@ -1007,7 +1007,7 @@ export default function AdminDashboardPage() {
                         if (
                           typeof window !== "undefined" &&
                           !window.confirm(
-                            `Remove ${member.name} (${member.role}) from Aronlabz?`
+                            `Remove ${member.name} (${member.role}) from TraceSync?`
                           )
                         ) {
                           return;

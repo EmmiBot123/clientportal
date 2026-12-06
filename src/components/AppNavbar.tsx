@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { FirstLoginPasswordModal } from "@/components/FirstLoginPasswordModal";
+import { APK_DOWNLOAD_URL } from "@/lib/app-links";
 import { getDashboardRoute } from "@/lib/role-routing";
 import {
   markAllNotificationsRead,
@@ -158,7 +159,7 @@ export function AppNavbar() {
           <span className="flex h-7 w-7 items-center justify-center rounded-md bg-[var(--fg)] text-[var(--bg)]">
             <CircuitBoard className="h-4 w-4" aria-hidden="true" />
           </span>
-          <span>Aronlabz</span>
+          <span>TraceSync</span>
         </Link>
 
         <nav className="site-nav flex items-center gap-2" aria-label="Primary">
@@ -217,8 +218,10 @@ export function AppNavbar() {
           ) : null}
 
           <a
-            href={`${process.env.NEXT_PUBLIC_BASE_PATH || ""}/downloads/aronlabz-pcb.apk`}
-            download="aronlabz-pcb.apk"
+            href={APK_DOWNLOAD_URL}
+            download="TraceSync.apk"
+            target="_blank"
+            rel="noopener noreferrer"
             title="Download Android App (.apk)"
             className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--border-col)] bg-[var(--card)] px-3 text-xs font-semibold transition hover:bg-[var(--card-muted)]"
           >

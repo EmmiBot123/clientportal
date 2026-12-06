@@ -50,13 +50,13 @@ function downloadIcsInvite(meeting: ProjectMeeting) {
   const ics = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//Aronlabz PCB//Portal//EN",
+    "PRODID:-//TraceSync//Portal//EN",
     "BEGIN:VEVENT",
     `UID:${meeting.id}@aronlabz.com`,
     `DTSTAMP:${toIcsTimestamp(meeting.createdAt)}`,
     `DTSTART:${start}`,
     `DTEND:${end}`,
-    `SUMMARY:[Aronlabz] ${meeting.title}`,
+    `SUMMARY:[TraceSync] ${meeting.title}`,
     `DESCRIPTION:${meeting.projectTitle} — ${meeting.agenda || "PCB Review Call"}`,
     "END:VEVENT",
     "END:VCALENDAR",
@@ -78,7 +78,7 @@ function googleCalendarUrl(meeting: ProjectMeeting): string {
   );
   const params = new URLSearchParams({
     action: "TEMPLATE",
-    text: `[Aronlabz] ${meeting.title}`,
+    text: `[TraceSync] ${meeting.title}`,
     dates: `${start}/${end}`,
     details: `Project: ${meeting.projectTitle}\n${meeting.agenda || ""}`,
   });

@@ -70,8 +70,8 @@ export function FirstLoginPasswordModal() {
       title={requiresDob ? "Complete Your Staff Onboarding" : "Set Your New Password"}
       subtitle={
         requiresDob
-          ? "Welcome to Aronlabz! Please replace your temporary password and enter your date of birth before continuing."
-          : "Welcome to Aronlabz! Please replace your temporary password before continuing."
+          ? "Welcome to TraceSync! Please replace your temporary password and enter your date of birth before continuing."
+          : "Welcome to TraceSync! Please replace your temporary password before continuing."
       }
       maxWidthClass="w-full max-w-md"
     >

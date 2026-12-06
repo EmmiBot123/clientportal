@@ -142,7 +142,7 @@ export function ProjectChat({
       : currentUser.role === "admin"
       ? `${project.clientName} ↔ ${project.assignedStaffName || "Unassigned Staff"}`
       : currentUser.role === "client"
-      ? project.assignedStaffName || "Aronlabz Engineering Desk"
+      ? project.assignedStaffName || "TraceSync Engineering Desk"
       : project.clientName;
 
   const peerSub =
@@ -202,7 +202,7 @@ export function ProjectChat({
 
   const handleExportTranscript = () => {
     const lines = [
-      `Aronlabz PCB Chat Transcript — ${project.title} (${project.id})`,
+      `TraceSync PCB Chat Transcript — ${project.title} (${project.id})`,
       `Client: ${project.clientName} | Assigned Staff: ${
         project.assignedStaffName || "Unassigned"
       }`,

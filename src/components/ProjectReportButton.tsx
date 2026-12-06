@@ -47,7 +47,7 @@ export function ProjectReportButton({
       <ModalDialog
         open={open}
         onClose={() => setOpen(false)}
-        title={`Aronlabz PCB Engineering Report`}
+        title={`TraceSync PCB Engineering Report`}
         subtitle={`Project ID: ${project.id}`}
         maxWidthClass="w-full max-w-3xl"
       >
@@ -70,7 +70,7 @@ export function ProjectReportButton({
             <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--border-col)] pb-4">
               <div>
                 <p className="text-xs font-mono uppercase tracking-wider text-emerald-500">
-                  Aronlabz Hardware &amp; PCB Lab
+                  TraceSync Hardware &amp; PCB Lab
                 </p>
                 <h2 className="mt-1 text-xl font-bold">{project.title}</h2>
                 <p className="mt-1 text-xs text-[var(--fg-muted)]">

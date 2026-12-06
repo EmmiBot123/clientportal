@@ -8,6 +8,7 @@ import { AppNavbar } from "@/components/AppNavbar";
 import { CallModal } from "@/components/CallModal";
 import { DemoBanner } from "@/components/DemoBanner";
 import { useAuth } from "@/context/AuthContext";
+import { APK_DOWNLOAD_URL } from "@/lib/app-links";
 import { getDashboardLabel, getDashboardRoute } from "@/lib/role-routing";
 import { PCB_STAGES } from "@/types/pcb";
 
@@ -30,7 +31,7 @@ export default function HomePage() {
         <section className="space-y-6">
           <div className="space-y-3">
             <p className="text-xs font-medium uppercase tracking-wider text-[var(--fg-muted)]">
-              Aronlabz Engineering Portal
+              TraceSync Engineering Portal
             </p>
             <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
               PCB design, fabrication tracking, and engineering reviews.
@@ -62,8 +63,10 @@ export default function HomePage() {
               </Link>
             )}
             <a
-              href={`${process.env.NEXT_PUBLIC_BASE_PATH || ""}/downloads/aronlabz-pcb.apk`}
-              download="aronlabz-pcb.apk"
+              href={APK_DOWNLOAD_URL}
+              download="TraceSync.apk"
+              target="_blank"
+              rel="noopener noreferrer"
               className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[var(--border-col)] bg-[var(--card)] px-4 text-sm font-medium text-[var(--fg)] transition hover:bg-[var(--card-muted)]"
             >
               <Download className="h-4 w-4 text-emerald-500" aria-hidden="true" />

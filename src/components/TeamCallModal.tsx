@@ -19,7 +19,7 @@ interface TeamCallModalProps {
 
 const FALLBACK_PROJECT: PcbProject = {
   id: "general",
-  title: "Aronlabz Direct Call",
+  title: "TraceSync Direct Call",
   description: "Direct engineering call",
   clientId: "general",
   clientName: "Team",
@@ -64,7 +64,7 @@ function TeamCallModalInner({
   const [tab, setTab] = useState<"direct" | "group">("direct");
   const [search, setSearch] = useState("");
   const [groupTitle, setGroupTitle] = useState(
-    project ? `${project.title} Sync` : "Aronlabz Engineering Sync"
+    project ? `${project.title} Sync` : "TraceSync Engineering Sync"
   );
   const [groupCallType, setGroupCallType] = useState<CallType>("video");
   const [selectedUids, setSelectedUids] = useState<string[]>(() => {
@@ -118,7 +118,7 @@ function TeamCallModalInner({
     if (selectedUids.length === 0) return;
     onStartGroupCall({
       project: project || null,
-      title: groupTitle.trim() || "Aronlabz Engineering Sync",
+      title: groupTitle.trim() || "TraceSync Engineering Sync",
       invitedUids: selectedUids,
       callType: groupCallType,
     });

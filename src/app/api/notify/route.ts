@@ -37,22 +37,22 @@ export async function POST(request: Request) {
     });
 
     const subjectMap: Record<string, string> = {
-      new_request: `[Aronlabz PCB] New Request: ${body.projectTitle}`,
-      assigned: `[Aronlabz PCB] Engineer Assigned: ${body.projectTitle}`,
-      stage_update: `[Aronlabz PCB] Progress Update: ${body.projectTitle}`,
-      new_meeting: `[Aronlabz PCB] Call Scheduled: ${body.projectTitle}`,
+      new_request: `[TraceSync] New Request: ${body.projectTitle}`,
+      assigned: `[TraceSync] Engineer Assigned: ${body.projectTitle}`,
+      stage_update: `[TraceSync] Progress Update: ${body.projectTitle}`,
+      new_meeting: `[TraceSync] Call Scheduled: ${body.projectTitle}`,
     };
 
     await transporter.sendMail({
       from,
       to,
-      subject: subjectMap[body.event] || `[Aronlabz PCB] Update: ${body.projectTitle}`,
+      subject: subjectMap[body.event] || `[TraceSync] Update: ${body.projectTitle}`,
       text: [
         `Project: ${body.projectTitle}`,
         `By: ${body.actorName}`,
         `Details: ${body.details}`,
         "",
-        "— Aronlabz PCB Engineering Portal",
+        "— TraceSync Engineering Portal",
       ].join("\n"),
     });
 

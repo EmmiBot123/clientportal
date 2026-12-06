@@ -104,7 +104,7 @@ export function CallModal({
   const recordedChunksRef = useRef<Blob[]>([]);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const recordingSecRef = useRef(0);
-  const sessionTitleRef = useRef("Aronlabz Call");
+  const sessionTitleRef = useRef("TraceSync Call");
   const activeCallIdRef = useRef<string | null>(null);
   const activeProjectIdRef = useRef<string | undefined>(undefined);
 
@@ -822,7 +822,7 @@ export function CallModal({
 
   useEffect(() => {
     sessionTitleRef.current =
-      session?.projectTitle || outgoingTarget?.project.title || "Aronlabz Call";
+      session?.projectTitle || outgoingTarget?.project.title || "TraceSync Call";
   }, [session?.projectTitle, outgoingTarget?.project.title]);
 
   useEffect(() => {

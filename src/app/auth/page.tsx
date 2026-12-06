@@ -6,6 +6,7 @@ import { AlertCircle, Download, Eye, EyeOff, LogIn, ShieldCheck } from "lucide-r
 import { AppNavbar } from "@/components/AppNavbar";
 import { DemoBanner } from "@/components/DemoBanner";
 import { useAuth } from "@/context/AuthContext";
+import { APK_DOWNLOAD_URL } from "@/lib/app-links";
 import { getDashboardRoute } from "@/lib/role-routing";
 
 export default function AuthPage() {
@@ -94,9 +95,9 @@ export default function AuthPage() {
         }`}
       >
         <section className="flex-1 rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-6">
-          <h1 className="text-2xl font-bold">Sign in to Aronlabz</h1>
+          <h1 className="text-2xl font-bold">Sign in to TraceSync</h1>
           <p className="mt-1 text-sm text-[var(--fg-muted)]">
-            Accounts are created by Aronlabz Admin. Sign in to open your Client, Staff, or Admin dashboard.
+            Accounts are created by TraceSync Admin. Sign in to open your Client, Staff, or Admin dashboard.
           </p>
 
           {errorMsg ? (
@@ -268,8 +269,10 @@ export default function AuthPage() {
           </button>
 
           <a
-            href={`${process.env.NEXT_PUBLIC_BASE_PATH || ""}/downloads/aronlabz-pcb.apk`}
-            download="aronlabz-pcb.apk"
+            href={APK_DOWNLOAD_URL}
+            download="TraceSync.apk"
+            target="_blank"
+            rel="noopener noreferrer"
             className="mt-3 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-5 text-xs font-semibold text-emerald-600 transition hover:bg-emerald-500/20 dark:text-emerald-400"
           >
             <Download className="h-4 w-4" aria-hidden="true" />

@@ -3,7 +3,7 @@ import { AuthProvider } from "@/context/AuthContext";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Aronlabz PCB | Custom PCB Design, Fabrication & Live Engineering Portal",
+  title: "TraceSync | Custom PCB Design, Fabrication & Live Engineering Portal",
   description:
     "Submit custom PCB work requests, track every engineering stage in real time, inspect staff progress renders, and join live video, voice, and screen-share sessions.",
 };

@@ -49,7 +49,7 @@ jobs:
           flutter pub get
           flutter build apk --release
           mkdir -p ../public/downloads
-          cp build/app/outputs/flutter-apk/app-release.apk ../public/downloads/aronlabz-pcb.apk
+          cp build/app/outputs/flutter-apk/app-release.apk ../public/downloads/tracesync.apk
 
       - name: Prepare static export (exclude server API route for GitHub Pages)
         run: rm -rf src/app/api

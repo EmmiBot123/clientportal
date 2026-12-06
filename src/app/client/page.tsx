@@ -271,7 +271,7 @@ export default function ClientPortalPage() {
                   <CircuitBoard className="mx-auto h-8 w-8 text-[var(--fg-muted)]" aria-hidden="true" />
                   <p className="mt-2 text-sm font-medium">No projects assigned yet</p>
                   <p className="mt-1 text-xs text-[var(--fg-muted)]">
-                    Aronlabz Admin will create your project and assign an engineer shortly.
+                    TraceSync Admin will create your project and assign an engineer shortly.
                   </p>
                 </div>
               ) : filteredProjects.length === 0 ? (

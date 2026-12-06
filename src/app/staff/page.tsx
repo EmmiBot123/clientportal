@@ -268,7 +268,7 @@ export default function StaffWorkspacePage() {
           <p className="mt-2 text-sm text-[var(--fg-muted)]">
             {isDemoMode
               ? "Use the Demo Role switcher in the top bar and select Staff to manage assigned PCB builds."
-              : "Ask your Aronlabz Admin to assign the Staff role to your account."}
+              : "Ask your TraceSync Admin to assign the Staff role to your account."}
           </p>
           <Link
             href="/auth"
