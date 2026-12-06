@@ -11,6 +11,7 @@ import {
   Video,
   X,
 } from "lucide-react";
+import { EmojiPickerButton } from "@/components/EmojiPickerButton";
 import { ModalDialog } from "@/components/ModalDialog";
 import { sendProjectMessage, subscribeProjectMessages } from "@/lib/pcb-service";
 import type {
@@ -525,6 +526,10 @@ export function ProjectChat({
           >
             <ImagePlus className="h-5 w-5" aria-hidden="true" />
           </button>
+          <EmojiPickerButton
+            onSelect={(emoji) => setText((prev) => `${prev}${emoji}`)}
+            buttonClassName="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-600 transition hover:bg-black/10 dark:text-slate-300 dark:hover:bg-white/10"
+          />
 
           <label htmlFor={inputId} className="visually-hidden">
             Type a message for {peerName}

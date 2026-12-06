@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { Send } from "lucide-react";
+import { EmojiPickerButton } from "@/components/EmojiPickerButton";
 import { sendInCallMessage, subscribeInCallMessages } from "@/lib/webrtc";
 import type { AppUser, InCallChatMessage } from "@/types/pcb";
 
@@ -76,6 +77,10 @@ export function InCallChatPanel({
         onSubmit={(e) => void handleSend(e)}
         className="flex items-center gap-2 border-t border-[var(--border-col)] p-2"
       >
+        <EmojiPickerButton
+          onSelect={(emoji) => setDraft((prev) => `${prev}${emoji}`)}
+          buttonClassName="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[var(--fg-muted)] transition hover:bg-[var(--card-muted)] hover:text-[var(--fg)]"
+        />
         <input
           type="text"
           value={draft}

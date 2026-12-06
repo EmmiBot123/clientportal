@@ -15,6 +15,7 @@ import {
   sendStandupMessage,
   subscribeStandupMessages,
 } from "@/lib/pcb-service";
+import { EmojiPickerButton } from "@/components/EmojiPickerButton";
 import type {
   AppUser,
   PcbProject,
@@ -240,7 +241,11 @@ export function TeamStandupPanel({
           </select>
         </div>
 
-        <div className="flex gap-2">
+        <div className="flex items-end gap-2">
+          <EmojiPickerButton
+            onSelect={(emoji) => setText((prev) => `${prev}${emoji}`)}
+            buttonClassName="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--border-col)] bg-[var(--card)] text-[var(--fg-muted)] transition hover:text-[var(--fg)]"
+          />
           <textarea
             rows={2}
             required
