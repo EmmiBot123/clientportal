@@ -20,7 +20,6 @@ export function FirstLoginPasswordModal() {
 
   const open = Boolean(user?.mustChangePassword);
   const requiresDob = user?.role === "staff";
-  const todayIso = new Date().toISOString().slice(0, 10);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -34,6 +33,7 @@ export function FirstLoginPasswordModal() {
       return;
     }
     if (requiresDob) {
+      const todayIso = new Date().toISOString().slice(0, 10);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(dateOfBirth)) {
         setErrorMsg("Please enter a valid date of birth.");
         return;
@@ -147,7 +147,9 @@ export function FirstLoginPasswordModal() {
               type="date"
               required
               min="1900-01-01"
-              max={todayIso}
+              onFocus={(e) => {
+                e.currentTarget.max = new Date().toISOString().slice(0, 10);
+              }}
               value={dateOfBirth}
               onChange={(e) => setDateOfBirth(e.target.value)}
               className="aron-input"
