@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/pcb_models.dart';
 import '../services/auth_service.dart';
+import '../services/local_notification_service.dart';
 import '../services/pcb_service.dart';
 import '../services/webrtc_service.dart';
 import '../widgets/call_screen.dart';
@@ -29,6 +32,64 @@ class _HomeShellState extends State<HomeShell> {
   final _webrtc = WebRtcSignalingService();
   int _adminNavIdx = 0;
   String _search = '';
+  StreamSubscription<List<AppNotification>>? _notifSub;
+  StreamSubscription<List<CallSession>>? _callSub;
+  final Set<String> _seenNotifIds = <String>{};
+  final Set<String> _seenCallIds = <String>{};
+  bool _initialNotifsLoaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _setupSystemNotifications();
+  }
+
+  Future<void> _setupSystemNotifications() async {
+    await LocalNotificationService.instance.init();
+    await LocalNotificationService.instance.registerPushToken(widget.user.uid);
+
+    _notifSub = _pcb.streamNotifications(widget.user).listen((items) {
+      if (!_initialNotifsLoaded) {
+        for (final n in items) {
+          _seenNotifIds.add(n.id);
+        }
+        _initialNotifsLoaded = true;
+        return;
+      }
+
+      for (final n in items) {
+        if (_seenNotifIds.add(n.id) && !n.read) {
+          LocalNotificationService.instance.show(
+            key: n.id,
+            title: n.title,
+            body: n.body,
+            isCall: n.type == 'incoming_call',
+          );
+        }
+      }
+    });
+
+    _callSub = _webrtc.streamIncomingCalls(widget.user.uid).listen((calls) {
+      for (final c in calls) {
+        if (_seenCallIds.add(c.id)) {
+          LocalNotificationService.instance.show(
+            key: 'call_${c.id}',
+            title:
+                'Incoming ${c.callType == 'video' ? 'Video' : 'Voice'} Call',
+            body: '${c.callerName} is calling about ${c.projectTitle}',
+            isCall: true,
+          );
+        }
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _notifSub?.cancel();
+    _callSub?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -146,6 +207,20 @@ class _HomeShellState extends State<HomeShell> {
                   _pcb.updateUserAvailability(widget.user.uid, v);
                 }
               },
+            ),
+          if (isAdmin || isStaff)
+            IconButton(
+              tooltip: 'Team Standup Group',
+              icon: const Icon(Icons.forum_outlined),
+              onPressed: () => showModalBottomSheet<void>(
+                context: context,
+                isScrollControlled: true,
+                useSafeArea: true,
+                builder: (_) => _StandupSheet(
+                  pcb: _pcb,
+                  currentUser: widget.user,
+                ),
+              ),
             ),
           IconButton(
             tooltip: 'Team / Group Call',
@@ -789,6 +864,186 @@ class _IncomingGroupCard extends StatelessWidget {
               ),
             ),
             FilledButton(onPressed: onJoin, child: const Text('Join')),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StandupSheet extends StatefulWidget {
+  final PcbService pcb;
+  final AppUser currentUser;
+
+  const _StandupSheet({required this.pcb, required this.currentUser});
+
+  @override
+  State<_StandupSheet> createState() => _StandupSheetState();
+}
+
+class _StandupSheetState extends State<_StandupSheet> {
+  final _ctrl = TextEditingController();
+  String _category = 'completed';
+  bool _sending = false;
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final text = _ctrl.text.trim();
+    if (text.isEmpty || _sending) return;
+    setState(() => _sending = true);
+    try {
+      await widget.pcb.sendStandupMessage(
+        sender: widget.currentUser,
+        category: _category,
+        text: text,
+      );
+      _ctrl.clear();
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + bottomInset),
+      child: SizedBox(
+        height: MediaQuery.of(context).size.height * 0.72,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.groups_outlined, color: Color(0xFF059669)),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text(
+                    'Staff & Admin Standup Group',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.close),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Expanded(
+              child: StreamBuilder<List<Map<String, dynamic>>>(
+                stream: widget.pcb.streamStandupMessages(),
+                builder: (_, snap) {
+                  final items = snap.data ?? const [];
+                  if (items.isEmpty) {
+                    return const Center(
+                      child: Text(
+                        'No standup updates yet. Post your completed work below.',
+                        textAlign: TextAlign.center,
+                      ),
+                    );
+                  }
+                  return ListView.separated(
+                    itemCount: items.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 8),
+                    itemBuilder: (_, i) {
+                      final m = items[i];
+                      final cat = (m['category'] as String?) ?? 'general';
+                      final role = (m['senderRole'] as String?) ?? 'staff';
+                      final catLabel = cat == 'completed'
+                          ? 'Completed'
+                          : cat == 'in_progress'
+                              ? 'In Progress'
+                              : cat == 'blocker'
+                                  ? 'Blocker'
+                                  : 'Update';
+                      return Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: Colors.grey.withAlpha(70)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    '${m['senderName'] ?? 'Team'} (${role.toUpperCase()}) • $catLabel',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Text('${m['text'] ?? ''}'),
+                          ],
+                        ),
+                      );
+                    },
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String>(
+              initialValue: _category,
+              decoration: const InputDecoration(
+                isDense: true,
+                border: OutlineInputBorder(),
+              ),
+              items: const [
+                DropdownMenuItem(
+                  value: 'completed',
+                  child: Text('Work Completed'),
+                ),
+                DropdownMenuItem(
+                  value: 'in_progress',
+                  child: Text('In Progress'),
+                ),
+                DropdownMenuItem(
+                  value: 'blocker',
+                  child: Text('Blocker / Need Help'),
+                ),
+                DropdownMenuItem(
+                  value: 'general',
+                  child: Text('General Update'),
+                ),
+              ],
+              onChanged: (v) {
+                if (v != null) setState(() => _category = v);
+              },
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _ctrl,
+                    decoration: const InputDecoration(
+                      hintText: 'Post completed work or standup update...',
+                      isDense: true,
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                FilledButton.icon(
+                  onPressed: _sending ? null : _send,
+                  icon: const Icon(Icons.send, size: 16),
+                  label: const Text('Post'),
+                ),
+              ],
+            ),
           ],
         ),
       ),

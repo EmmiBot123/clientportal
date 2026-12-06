@@ -11,6 +11,7 @@ import type {
   ProjectImage,
   ProjectMeeting,
   ProjectMessage,
+  StandupMessage,
   UserRole,
 } from "@/types/pcb";
 
@@ -26,6 +27,7 @@ interface DemoDatabase {
   groupCalls: GroupCallRoom[];
   groupSignals: Record<string, GroupCallSignal[]>;
   callChat: Record<string, InCallChatMessage[]>;
+  standupMessages: StandupMessage[];
 }
 
 const STORAGE_KEY = "aronlabz_pcb_demo_db_v1";
@@ -252,6 +254,7 @@ function createSeedDatabase(): DemoDatabase {
     groupCalls: [],
     groupSignals: {},
     callChat: {},
+    standupMessages: [],
   };
 }
 

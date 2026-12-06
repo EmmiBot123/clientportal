@@ -266,3 +266,16 @@ export interface InCallChatMessage {
   createdAt: number;
 }
 
+export type StandupCategory = "completed" | "in_progress" | "blocker" | "general";
+
+export interface StandupMessage {
+  id: string;
+  senderUid: string;
+  senderName: string;
+  senderRole: "staff" | "admin";
+  category: StandupCategory;
+  projectTitle?: string;
+  text: string;
+  createdAt: number;
+}
+

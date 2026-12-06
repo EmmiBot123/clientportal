@@ -15,6 +15,7 @@ import {
 import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
 import { readDemoDb, subscribeDemoDb, writeDemoDb } from "@/lib/demo-store";
 import { getFirebaseServices } from "@/lib/firebase";
+import { dispatchPushNotification } from "@/lib/push-dispatch";
 import type {
   AppUser,
   CallSession,
@@ -226,6 +227,15 @@ export async function createCallSession(input: {
     type: "incoming_call",
     read: false,
     createdAt: now,
+  });
+
+  void dispatchPushNotification({
+    recipientUid: input.calleeUid,
+    recipientRole: input.caller.role === "client" ? "staff" : "client",
+    projectId: input.project.id,
+    title: `Incoming ${input.callType === "video" ? "Video" : "Voice"} Call`,
+    body: `${input.caller.name} is calling about "${input.project.title}".`,
+    type: "incoming_call",
   });
 
   return callRef.id;

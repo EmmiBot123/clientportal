@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/pcb_models.dart';
+import 'local_notification_service.dart';
 
 /// WebRTC signaling helpers for 1-on-1 calls, multi-party mesh group calls,
 /// and in-call text chat (100% compatible with the Next.js web client).
@@ -76,6 +79,16 @@ class WebRtcSignalingService {
       'screenSharingBy': null,
       'createdAt': now,
     });
+    unawaited(
+      LocalNotificationService.instance.dispatchRemotePush(
+        recipientUid: calleeUid,
+        recipientRole: caller.role == 'client' ? 'staff' : 'client',
+        projectId: projectId,
+        title: 'Incoming ${callType == 'video' ? 'Video' : 'Voice'} Call',
+        body: '${caller.name} is calling about "$projectTitle".',
+        type: 'incoming_call',
+      ),
+    );
     return ref.id;
   }
 
@@ -183,6 +196,16 @@ class WebRtcSignalingService {
       'status': 'active',
       'createdAt': now,
     });
+    unawaited(
+      LocalNotificationService.instance.dispatchRemotePush(
+        recipientUid: calleeUid,
+        recipientRole: caller.role == 'client' ? 'staff' : 'client',
+        projectId: projectId,
+        title: 'Incoming ${callType == 'video' ? 'Video' : 'Voice'} Call',
+        body: '${caller.name} is calling about "$projectTitle".',
+        type: 'incoming_call',
+      ),
+    );
     return ref.id;
   }
 

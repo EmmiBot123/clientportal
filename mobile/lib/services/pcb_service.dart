@@ -8,6 +8,7 @@ import 'package:firebase_core/firebase_core.dart';
 
 import '../firebase_options.dart';
 import '../models/pcb_models.dart';
+import 'local_notification_service.dart';
 
 /// Firestore data service sharing the exact schema and rules of the Aronlabz web app.
 class PcbService {
@@ -445,6 +446,16 @@ class PcbService {
         'read': false,
         'createdAt': now,
       });
+      unawaited(
+        LocalNotificationService.instance.dispatchRemotePush(
+          recipientRole: sender.role == 'client' ? 'staff' : 'client',
+          recipientUid: recipientUid,
+          projectId: project.id,
+          title: 'Message from ${sender.name}',
+          body: trimmed.isNotEmpty ? trimmed : 'Sent a photo.',
+          type: 'new_message',
+        ),
+      );
     }
   }
 
@@ -557,6 +568,49 @@ class PcbService {
       await secondaryAuth.signOut();
     } finally {
       await secondaryApp.delete();
+    }
+  }
+
+  Stream<List<Map<String, dynamic>>> streamStandupMessages() {
+    return _db
+        .collection('standupMessages')
+        .orderBy('createdAt', descending: false)
+        .snapshots()
+        .map(
+          (snap) => snap.docs
+              .map((d) => {...d.data(), 'id': d.id})
+              .toList(),
+        );
+  }
+
+  Future<void> sendStandupMessage({
+    required AppUser sender,
+    required String category,
+    String? projectTitle,
+    required String text,
+  }) async {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await _db.collection('standupMessages').add({
+      'senderUid': sender.uid,
+      'senderName': sender.name,
+      'senderRole': sender.role,
+      'category': category,
+      if (projectTitle != null && projectTitle.trim().isNotEmpty)
+        'projectTitle': projectTitle.trim(),
+      'text': trimmed,
+      'createdAt': now,
+    });
+    if (sender.role == 'staff') {
+      unawaited(
+        LocalNotificationService.instance.dispatchRemotePush(
+          recipientRole: 'admin',
+          title: 'Standup Update — ${sender.name}',
+          body: trimmed.length > 120 ? trimmed.substring(0, 120) : trimmed,
+          type: 'standup',
+        ),
+      );
     }
   }
 }

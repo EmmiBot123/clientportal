@@ -11,6 +11,7 @@ import {
   Eye,
   Mail,
   MessageCircle,
+  MessageSquare,
   Phone,
   Plus,
   RefreshCw,
@@ -36,6 +37,7 @@ import { ProjectReportButton } from "@/components/ProjectReportButton";
 import { ShippingTrackerCard } from "@/components/ShippingTrackerCard";
 import { StageTimeline } from "@/components/StageTimeline";
 import { TeamCallModal } from "@/components/TeamCallModal";
+import { TeamStandupPanel } from "@/components/TeamStandupPanel";
 import { useAuth } from "@/context/AuthContext";
 import { getDashboardRoute } from "@/lib/role-routing";
 import {
@@ -132,6 +134,7 @@ export default function AdminDashboardPage() {
   const [outgoingCall, setOutgoingCall] = useState<OutgoingCallTarget | null>(null);
   const [outgoingGroup, setOutgoingGroup] = useState<OutgoingGroupCallRequest | null>(null);
   const [showTeamCall, setShowTeamCall] = useState(false);
+  const [showStandup, setShowStandup] = useState(false);
   const [adminTab, setAdminTab] = useState<"requests" | "team" | "activity">("requests");
   const [userSearch, setUserSearch] = useState("");
   const [userRoleFilter, setUserRoleFilter] = useState<"all" | UserRole>("all");
@@ -327,6 +330,14 @@ export default function AdminDashboardPage() {
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
               New Project
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowStandup(true)}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 text-xs font-semibold text-emerald-500 hover:bg-emerald-500/20"
+            >
+              <MessageSquare className="h-4 w-4" aria-hidden="true" />
+              Team Standup
             </button>
             <button
               type="button"
@@ -1799,6 +1810,18 @@ export default function AdminDashboardPage() {
           onStartDirectCall={setOutgoingCall}
           onStartGroupCall={setOutgoingGroup}
         />
+      ) : null}
+
+      {user ? (
+        <ModalDialog
+          open={showStandup}
+          onClose={() => setShowStandup(false)}
+          title="Staff & Admin Standup Group"
+          subtitle="View and post daily completed-work updates across all Staff and Admins."
+          maxWidthClass="w-full max-w-3xl"
+        >
+          <TeamStandupPanel currentUser={user} projects={projects} />
+        </ModalDialog>
       ) : null}
     </div>
   );

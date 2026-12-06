@@ -25,11 +25,13 @@ import { DfmChecklistCard } from "@/components/DfmChecklistCard";
 import { GroupCallModal, type OutgoingGroupCallRequest } from "@/components/GroupCallModal";
 import { ImageGalleryModal } from "@/components/ImageGalleryModal";
 import { MeetingScheduler } from "@/components/MeetingScheduler";
+import { ModalDialog } from "@/components/ModalDialog";
 import { ProjectChat } from "@/components/ProjectChat";
 import { ProjectReportButton } from "@/components/ProjectReportButton";
 import { ShippingTrackerCard } from "@/components/ShippingTrackerCard";
 import { StageTimeline } from "@/components/StageTimeline";
 import { TeamCallModal } from "@/components/TeamCallModal";
+import { TeamStandupPanel } from "@/components/TeamStandupPanel";
 import { useAuth } from "@/context/AuthContext";
 import { getDashboardRoute } from "@/lib/role-routing";
 import {
@@ -74,6 +76,7 @@ export default function StaffWorkspacePage() {
   const [outgoingCall, setOutgoingCall] = useState<OutgoingCallTarget | null>(null);
   const [outgoingGroup, setOutgoingGroup] = useState<OutgoingGroupCallRequest | null>(null);
   const [showTeamCall, setShowTeamCall] = useState(false);
+  const [showStandup, setShowStandup] = useState(false);
   const [activeTab, setActiveTab] = useState<"stage" | "dfm" | "photos" | "chat" | "calls">("stage");
   const [projectSearch, setProjectSearch] = useState("");
   const [newCustomStage, setNewCustomStage] = useState("");
@@ -289,14 +292,24 @@ export default function StaffWorkspacePage() {
       <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-5 py-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <h1 className="text-xl font-semibold sm:text-2xl">Staff Workspace</h1>
-          <button
-            type="button"
-            onClick={() => setShowTeamCall(true)}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--border-col)] bg-[var(--card)] px-4 text-sm font-semibold hover:border-emerald-500"
-          >
-            <Users className="h-4 w-4 text-emerald-500" aria-hidden="true" />
-            Call Admin / Group Call
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowStandup(true)}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 text-sm font-semibold text-emerald-500 hover:bg-emerald-500/20"
+            >
+              <MessageSquare className="h-4 w-4" aria-hidden="true" />
+              Team Standup
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowTeamCall(true)}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--border-col)] bg-[var(--card)] px-4 text-sm font-semibold hover:border-emerald-500"
+            >
+              <Users className="h-4 w-4 text-emerald-500" aria-hidden="true" />
+              Call Admin / Group Call
+            </button>
+          </div>
         </div>
 
         {errorBanner ? (
@@ -891,6 +904,18 @@ export default function StaffWorkspacePage() {
           onStartDirectCall={setOutgoingCall}
           onStartGroupCall={setOutgoingGroup}
         />
+      ) : null}
+
+      {user ? (
+        <ModalDialog
+          open={showStandup}
+          onClose={() => setShowStandup(false)}
+          title="Staff & Admin Standup Group"
+          subtitle="Share completed work, active tasks, and blockers with the whole engineering team."
+          maxWidthClass="w-full max-w-3xl"
+        >
+          <TeamStandupPanel currentUser={user} projects={projects} />
+        </ModalDialog>
       ) : null}
     </div>
   );

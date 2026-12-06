@@ -34,6 +34,7 @@ import {
   getFirebaseServices,
   isFirebaseConfigured,
 } from "@/lib/firebase";
+import { dispatchPushNotification } from "@/lib/push-dispatch";
 import {
   PCB_STAGES,
   type AppNotification,
@@ -55,6 +56,8 @@ import {
   type ReplyPreview,
   type ShippingInfo,
   type StageHistoryEntry,
+  type StandupCategory,
+  type StandupMessage,
   type UserAvailability,
   type UserRole,
 } from "@/types/pcb";
@@ -373,6 +376,18 @@ export async function uploadProjectAttachment(input: {
     type: "new_image" as NotificationType,
     read: false,
     createdAt: now,
+  });
+
+  void dispatchPushNotification({
+    recipientRole: input.uploader.role === "client" ? "staff" : "client",
+    recipientUid:
+      input.uploader.role === "client"
+        ? input.project.assignedStaffId
+        : input.project.clientId,
+    projectId: input.project.id,
+    title: "New Gerber / Project File",
+    body: `${input.uploader.name} uploaded ${attachment.name}.`,
+    type: "new_image",
   });
 
   return attachment;
@@ -901,6 +916,23 @@ export async function assignStaffToProject(input: {
 
   await batch.commit();
 
+  void dispatchPushNotification({
+    recipientRole: "staff",
+    recipientUid: input.staff.uid,
+    projectId: input.project.id,
+    title: "New PCB Project Assigned",
+    body: `${input.adminName} assigned "${input.project.title}" to you.`,
+    type: "assigned",
+  });
+  void dispatchPushNotification({
+    recipientRole: "client",
+    recipientUid: input.project.clientId,
+    projectId: input.project.id,
+    title: "Engineer Assigned to Your PCB",
+    body: `${input.staff.name} has been assigned to "${input.project.title}".`,
+    type: "assigned",
+  });
+
   void triggerEmailNotification({
     event: "assigned",
     projectTitle: input.project.title,
@@ -980,6 +1012,15 @@ export async function updateProjectStage(input: {
     createdAt: now,
   });
   await batch.commit();
+
+  void dispatchPushNotification({
+    recipientRole: "client",
+    recipientUid: input.project.clientId,
+    projectId: input.project.id,
+    title: `Stage Updated: ${input.stage}`,
+    body: `${input.actor.name}: ${entry.note}`,
+    type: "stage_update",
+  });
 
   void triggerEmailNotification({
     event: "stage_update",
@@ -1075,6 +1116,15 @@ export async function uploadProjectImage(input: {
     type: "new_image",
     read: false,
     createdAt: now,
+  });
+
+  void dispatchPushNotification({
+    recipientRole: "client",
+    recipientUid: input.project.clientId,
+    projectId: input.project.id,
+    title: "New PCB Progress Image",
+    body: `${input.uploader.name} uploaded "${imgData.caption}" (${input.stage}).`,
+    type: "new_image",
   });
 }
 
@@ -1202,6 +1252,14 @@ export async function sendProjectMessage(input: {
       type: "new_message" as NotificationType,
       read: false,
       createdAt: now,
+    });
+    void dispatchPushNotification({
+      recipientRole: t.role,
+      recipientUid: t.uid,
+      projectId: input.project.id,
+      title: `Message from ${input.sender.name}`,
+      body: previewBody.slice(0, 110),
+      type: "new_message",
     });
   }
 }
@@ -1987,5 +2045,99 @@ export async function deleteProjectByAdmin(projectId: string): Promise<void> {
 
 export function isLiveFirebaseMode(): boolean {
   return isFirebaseConfigured();
+}
+
+export function subscribeStandupMessages(
+  cb: (messages: StandupMessage[]) => void
+): Unsubscribe {
+  const fb = getFirebaseServices();
+  if (!fb) {
+    const emit = () => {
+      const list = readDemoDb().standupMessages || [];
+      cb([...list].sort((a, b) => a.createdAt - b.createdAt));
+    };
+    emit();
+    return subscribeDemoDb(emit);
+  }
+
+  const q = query(
+    collection(fb.db, "standupMessages"),
+    orderBy("createdAt", "asc")
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      cb(
+        snap.docs.map((d) => ({ ...(d.data() as StandupMessage), id: d.id }))
+      );
+    },
+    (err) => logSnapshotError("standup messages listener", err)
+  );
+}
+
+export async function sendStandupMessage(input: {
+  sender: AppUser;
+  category: StandupCategory;
+  projectTitle?: string;
+  text: string;
+}): Promise<void> {
+  if (input.sender.role !== "staff" && input.sender.role !== "admin") {
+    throw new Error("Only staff and admin members can post standup updates.");
+  }
+  const text = input.text.trim();
+  if (!text) return;
+  const now = Date.now();
+  const projectTitle = input.projectTitle?.trim() || undefined;
+  const fb = getFirebaseServices();
+
+  if (!fb) {
+    const msg: StandupMessage = {
+      id: makeId("standup"),
+      senderUid: input.sender.uid,
+      senderName: input.sender.name,
+      senderRole: input.sender.role,
+      category: input.category,
+      ...(projectTitle ? { projectTitle } : {}),
+      text,
+      createdAt: now,
+    };
+    writeDemoDb((db) => ({
+      ...db,
+      standupMessages: [...(db.standupMessages || []), msg],
+    }));
+    return;
+  }
+
+  await addDoc(collection(fb.db, "standupMessages"), {
+    senderUid: input.sender.uid,
+    senderName: input.sender.name,
+    senderRole: input.sender.role,
+    category: input.category,
+    ...(projectTitle ? { projectTitle: projectTitle.slice(0, 150) } : {}),
+    text: text.slice(0, 2000),
+    createdAt: now,
+  });
+
+  if (input.sender.role === "staff") {
+    void dispatchPushNotification({
+      recipientRole: "admin",
+      title: `Standup Update — ${input.sender.name}`,
+      body: projectTitle ? `[${projectTitle}] ${text.slice(0, 100)}` : text.slice(0, 120),
+      type: "standup",
+    });
+  }
+}
+
+export async function deleteStandupMessage(messageId: string): Promise<void> {
+  const fb = getFirebaseServices();
+  if (!fb) {
+    writeDemoDb((db) => ({
+      ...db,
+      standupMessages: (db.standupMessages || []).filter((m) => m.id !== messageId),
+    }));
+    return;
+  }
+
+  await deleteDoc(doc(fb.db, "standupMessages", messageId));
 }
 
