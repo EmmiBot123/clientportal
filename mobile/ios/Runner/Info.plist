@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Aronlabz Mobile</string>
+	<string>TraceSync</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -13,7 +13,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>aronlabz_mobile</string>
+	<string>TraceSync</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -46,10 +46,10 @@
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Aronlabz uses your camera for live video engineering calls and PCB photo uploads.</string>
+	<string>TraceSync uses your camera for live video engineering calls and PCB photo uploads.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Aronlabz uses your microphone for live voice and video calls with your engineering team.</string>
+	<string>TraceSync uses your microphone for live voice and video calls with your engineering team.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Aronlabz accesses your photo library to upload PCB renders and chat images.</string>
+	<string>TraceSync accesses your photo library to upload PCB renders and chat images.</string>
 </dict>
 </plist>

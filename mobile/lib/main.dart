@@ -63,7 +63,7 @@ class _AronlabzMobileAppState extends State<AronlabzMobileApp> {
     );
 
     return MaterialApp(
-      title: 'Aronlabz PCB',
+      title: 'TraceSync',
       debugShowCheckedModeBanner: false,
       theme: theme,
       home: AnimatedBuilder(
