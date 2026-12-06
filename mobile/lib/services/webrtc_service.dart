@@ -196,16 +196,17 @@ class WebRtcSignalingService {
       'status': 'active',
       'createdAt': now,
     });
-    unawaited(
-      LocalNotificationService.instance.dispatchRemotePush(
-        recipientUid: calleeUid,
-        recipientRole: caller.role == 'client' ? 'staff' : 'client',
-        projectId: projectId,
-        title: 'Incoming ${callType == 'video' ? 'Video' : 'Voice'} Call',
-        body: '${caller.name} is calling about "$projectTitle".',
-        type: 'incoming_call',
-      ),
-    );
+    for (final uid in invited.where((u) => u != host.uid)) {
+      unawaited(
+        LocalNotificationService.instance.dispatchRemotePush(
+          recipientUid: uid,
+          projectId: projectId,
+          title: 'Incoming Group ${callType == 'video' ? 'Video' : 'Voice'} Call',
+          body: '${host.name} started "$title".',
+          type: 'incoming_call',
+        ),
+      );
+    }
     return ref.id;
   }
 
