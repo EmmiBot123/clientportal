@@ -20,6 +20,7 @@ export interface AppUser {
   role: UserRole;
   specialty?: string;
   phone?: string;
+  dateOfBirth?: string;
   availability?: UserAvailability;
   mustChangePassword?: boolean;
   avatarColor: string;

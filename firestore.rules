@@ -34,6 +34,7 @@ rules_version = '2';
 //   - phone: string | null (optional, <= 30 chars)
 //   - mustChangePassword: bool | null (optional; omitted or false on self-create; owner may only set to false on update)
 //   - availability: string | null (optional, 'available' | 'in_call' | 'busy')
+//   - dateOfBirth: string | null (optional, YYYY-MM-DD, 10 chars)
 //   - createdAt: int (epoch ms) | timestamp (required, immutable)
 //   - updatedAt: int (epoch ms) | timestamp | null (optional)
 //
@@ -447,7 +448,7 @@ service cloud.firestore {
         hasOnlyAllowedFields([
           'uid', 'name', 'email', 'role', 'createdAt',
           'specialty', 'avatarColor', 'phone', 'updatedAt',
-          'mustChangePassword', 'availability'
+          'mustChangePassword', 'availability', 'dateOfBirth'
         ]) &&
         isBoundedString(data.uid, 1, 128) &&
         data.uid == uid &&
@@ -460,7 +461,8 @@ service cloud.firestore {
         isOptionalBoundedString(data, 'phone', 0, 30) &&
         isOptionalEpochOrTimestamp(data, 'updatedAt') &&
         (!('mustChangePassword' in data) || data.mustChangePassword == null || data.mustChangePassword is bool) &&
-        (!('availability' in data) || data.availability == null || data.availability in ['available', 'in_call', 'busy']);
+        (!('availability' in data) || data.availability == null || data.availability in ['available', 'in_call', 'busy']) &&
+        (!('dateOfBirth' in data) || data.dateOfBirth == null || (data.dateOfBirth is string && data.dateOfBirth.matches("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")));
     }
 
     function isValidProject(data) {
@@ -789,7 +791,7 @@ service cloud.firestore {
             request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly([
                 'name', 'specialty', 'avatarColor', 'phone',
-                'updatedAt', 'mustChangePassword', 'availability'
+                'updatedAt', 'mustChangePassword', 'availability', 'dateOfBirth'
               ]) &&
             (
               !('mustChangePassword' in request.resource.data.diff(resource.data).affectedKeys()) ||

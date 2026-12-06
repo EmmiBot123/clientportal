@@ -958,6 +958,7 @@ export default function AdminDashboardPage() {
                   </div>
                   <p className="truncate text-xs text-[var(--fg-muted)]">
                     {member.email} {member.specialty ? `• ${member.specialty}` : ""}
+                    {member.dateOfBirth ? ` • DOB: ${member.dateOfBirth}` : ""}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">

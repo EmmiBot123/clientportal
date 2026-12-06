@@ -43,7 +43,10 @@ interface AuthContextValue {
   signOut: () => Promise<void>;
   switchDemoUser: (uid: string) => void;
   switchDemoRoleQuick: (role: UserRole) => void;
-  completeFirstLoginPasswordChange: (newPassword: string) => Promise<void>;
+  completeFirstLoginPasswordChange: (
+    newPassword: string,
+    dateOfBirth?: string
+  ) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -246,14 +249,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const completeFirstLoginPasswordChange = useCallback(
-    async (newPassword: string) => {
+    async (newPassword: string, dateOfBirth?: string) => {
+      const dobValue = dateOfBirth?.trim() || undefined;
       const fb = getFirebaseServices();
       if (!fb) {
         if (user) {
           writeDemoDb((db) => ({
             ...db,
             users: db.users.map((u) =>
-              u.uid === user.uid ? { ...u, mustChangePassword: false } : u
+              u.uid === user.uid
+                ? {
+                    ...u,
+                    mustChangePassword: false,
+                    ...(dobValue ? { dateOfBirth: dobValue } : {}),
+                  }
+                : u
             ),
           }));
         }
@@ -267,6 +277,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await updatePassword(currentFbUser, newPassword);
       await updateDoc(doc(fb.db, "users", currentFbUser.uid), {
         mustChangePassword: false,
+        ...(dobValue ? { dateOfBirth: dobValue } : {}),
         updatedAt: Date.now(),
       });
     },
