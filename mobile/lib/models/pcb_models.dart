@@ -26,6 +26,7 @@ class AppUser {
   final String role; // 'client' | 'staff' | 'admin'
   final String? specialty;
   final String? phone;
+  final String? dateOfBirth;
   final String availability; // 'available' | 'in_call' | 'busy'
   final bool mustChangePassword;
   final String avatarColor;
@@ -38,6 +39,7 @@ class AppUser {
     required this.role,
     this.specialty,
     this.phone,
+    this.dateOfBirth,
     this.availability = 'available',
     this.mustChangePassword = false,
     this.avatarColor = '#059669',
@@ -52,6 +54,7 @@ class AppUser {
       role: (map['role'] as String?) ?? 'client',
       specialty: map['specialty'] as String?,
       phone: map['phone'] as String?,
+      dateOfBirth: map['dateOfBirth'] as String?,
       availability: (map['availability'] as String?) ?? 'available',
       mustChangePassword: (map['mustChangePassword'] as bool?) ?? false,
       avatarColor: (map['avatarColor'] as String?) ?? '#059669',

@@ -784,8 +784,18 @@ export default function AdminDashboardPage() {
               />
               <input
                 type="text"
-                aria-label="Phone or WhatsApp number (optional)"
-                placeholder="WhatsApp / Phone (with country code)"
+                required={newUserRole === "staff"}
+                list={newUserRole === "staff" ? "staff-specialties" : undefined}
+                aria-label={
+                  newUserRole === "staff"
+                    ? "Staff speciality"
+                    : "Phone or WhatsApp number (optional)"
+                }
+                placeholder={
+                  newUserRole === "staff"
+                    ? "Speciality (e.g. Software Dev, Hardware Eng)"
+                    : "WhatsApp / Phone (with country code)"
+                }
                 value={newUserRole === "staff" ? newStaffSpec : newUserPhone}
                 onChange={(e) =>
                   newUserRole === "staff"
@@ -794,6 +804,14 @@ export default function AdminDashboardPage() {
                 }
                 className="aron-input !min-h-[42px] text-xs"
               />
+              <datalist id="staff-specialties">
+                <option value="Hardware Engineering" />
+                <option value="Software Dev" />
+                <option value="PCB Layout & Routing" />
+                <option value="Firmware & Embedded" />
+                <option value="QC & Testing" />
+                <option value="DFM & Fabrication" />
+              </datalist>
               <div className="flex gap-1.5">
                 <input
                   type="text"
@@ -955,6 +973,14 @@ export default function AdminDashboardPage() {
                     >
                       {member.name}
                     </button>
+                    <span className="rounded bg-[var(--card)] px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[var(--fg-muted)]">
+                      {member.role}
+                    </span>
+                    {member.role === "staff" && member.specialty ? (
+                      <span className="rounded bg-sky-500/15 px-2 py-0.5 text-[10px] font-semibold text-sky-400">
+                        {member.specialty}
+                      </span>
+                    ) : null}
                     <span
                       className={`rounded px-1.5 py-0.5 text-[10px] font-semibold capitalize ${
                         member.availability === "in_call"

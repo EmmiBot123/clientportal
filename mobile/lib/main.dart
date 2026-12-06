@@ -81,8 +81,15 @@ class _AronlabzMobileAppState extends State<AronlabzMobileApp> {
           if (user == null) {
             return AuthScreen(auth: _auth);
           }
-          if (user.mustChangePassword) {
-            return _ForcePasswordScreen(auth: _auth);
+          final needsDob =
+              user.role == 'staff' &&
+              (user.dateOfBirth == null || user.dateOfBirth!.trim().isEmpty);
+          if (user.mustChangePassword || needsDob) {
+            return _ForcePasswordScreen(
+              auth: _auth,
+              needsPasswordChange: user.mustChangePassword,
+              needsDob: needsDob,
+            );
           }
           return HomeShell(auth: _auth, user: user);
         },
@@ -93,8 +100,14 @@ class _AronlabzMobileAppState extends State<AronlabzMobileApp> {
 
 class _ForcePasswordScreen extends StatefulWidget {
   final AuthService auth;
+  final bool needsPasswordChange;
+  final bool needsDob;
 
-  const _ForcePasswordScreen({required this.auth});
+  const _ForcePasswordScreen({
+    required this.auth,
+    required this.needsPasswordChange,
+    required this.needsDob,
+  });
 
   @override
   State<_ForcePasswordScreen> createState() => _ForcePasswordScreenState();
@@ -102,6 +115,7 @@ class _ForcePasswordScreen extends StatefulWidget {
 
 class _ForcePasswordScreenState extends State<_ForcePasswordScreen> {
   final _pwdCtrl = TextEditingController();
+  DateTime? _selectedDob;
   bool _saving = false;
   String? _error;
 
@@ -109,6 +123,25 @@ class _ForcePasswordScreenState extends State<_ForcePasswordScreen> {
   void dispose() {
     _pwdCtrl.dispose();
     super.dispose();
+  }
+
+  String _formatDob(DateTime d) {
+    final m = d.month.toString().padLeft(2, '0');
+    final day = d.day.toString().padLeft(2, '0');
+    return '${d.year}-$m-$day';
+  }
+
+  Future<void> _pickDob() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _selectedDob ?? DateTime(now.year - 25, 1, 1),
+      firstDate: DateTime(1900),
+      lastDate: now,
+    );
+    if (picked != null && mounted) {
+      setState(() => _selectedDob = picked);
+    }
   }
 
   @override
@@ -127,17 +160,26 @@ class _ForcePasswordScreenState extends State<_ForcePasswordScreen> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Text(
-                        'Set New Password',
-                        style: TextStyle(
+                      Text(
+                        widget.needsDob
+                            ? 'Complete Staff Onboarding'
+                            : 'Set New Password',
+                        style: const TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                       const SizedBox(height: 6),
-                      const Text(
-                        'Please replace your temporary password before continuing.',
-                        style: TextStyle(fontSize: 12, color: Color(0xFF52525B)),
+                      Text(
+                        widget.needsDob && widget.needsPasswordChange
+                            ? 'Please replace your temporary password and enter your date of birth before continuing.'
+                            : widget.needsDob
+                                ? 'Please enter your date of birth before continuing.'
+                                : 'Please replace your temporary password before continuing.',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF52525B),
+                        ),
                       ),
                       const SizedBox(height: 14),
                       if (_error != null) ...[
@@ -147,21 +189,41 @@ class _ForcePasswordScreenState extends State<_ForcePasswordScreen> {
                         ),
                         const SizedBox(height: 8),
                       ],
-                      TextField(
-                        controller: _pwdCtrl,
-                        obscureText: true,
-                        decoration: const InputDecoration(
-                          labelText: 'New Password (8+ chars)',
+                      if (widget.needsPasswordChange) ...[
+                        TextField(
+                          controller: _pwdCtrl,
+                          obscureText: true,
+                          decoration: const InputDecoration(
+                            labelText: 'New Password (8+ chars)',
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 14),
+                        const SizedBox(height: 12),
+                      ],
+                      if (widget.needsDob) ...[
+                        OutlinedButton.icon(
+                          onPressed: _pickDob,
+                          icon: const Icon(Icons.calendar_today, size: 16),
+                          label: Text(
+                            _selectedDob == null
+                                ? 'Select Date of Birth'
+                                : 'DOB: ${_formatDob(_selectedDob!)}',
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                      ],
                       FilledButton(
                         onPressed: _saving
                             ? null
                             : () async {
-                                if (_pwdCtrl.text.length < 8) {
+                                if (widget.needsPasswordChange &&
+                                    _pwdCtrl.text.length < 8) {
                                   setState(() =>
                                       _error = 'Use at least 8 characters.');
+                                  return;
+                                }
+                                if (widget.needsDob && _selectedDob == null) {
+                                  setState(() => _error =
+                                      'Please select your date of birth.');
                                   return;
                                 }
                                 setState(() {
@@ -171,7 +233,12 @@ class _ForcePasswordScreenState extends State<_ForcePasswordScreen> {
                                 try {
                                   await widget.auth
                                       .completeFirstLoginPasswordChange(
-                                    _pwdCtrl.text,
+                                    widget.needsPasswordChange
+                                        ? _pwdCtrl.text
+                                        : null,
+                                    dateOfBirth: _selectedDob != null
+                                        ? _formatDob(_selectedDob!)
+                                        : null,
                                   );
                                 } catch (e) {
                                   if (mounted) {
@@ -181,7 +248,7 @@ class _ForcePasswordScreenState extends State<_ForcePasswordScreen> {
                                   if (mounted) setState(() => _saving = false);
                                 }
                               },
-                        child: Text(_saving ? 'Saving...' : 'Save Password'),
+                        child: Text(_saving ? 'Saving...' : 'Save & Continue'),
                       ),
                     ],
                   ),

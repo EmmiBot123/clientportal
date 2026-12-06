@@ -44,7 +44,7 @@ interface AuthContextValue {
   switchDemoUser: (uid: string) => void;
   switchDemoRoleQuick: (role: UserRole) => void;
   completeFirstLoginPasswordChange: (
-    newPassword: string,
+    newPassword: string | null,
     dateOfBirth?: string
   ) => Promise<void>;
 }
@@ -249,7 +249,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const completeFirstLoginPasswordChange = useCallback(
-    async (newPassword: string, dateOfBirth?: string) => {
+    async (newPassword: string | null, dateOfBirth?: string) => {
       const dobValue = dateOfBirth?.trim() || undefined;
       const fb = getFirebaseServices();
       if (!fb) {
@@ -272,9 +272,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       const currentFbUser = fb.auth.currentUser;
       if (!currentFbUser) {
-        throw new Error("Please sign in again before changing your password.");
+        throw new Error("Please sign in again before updating your profile.");
       }
-      await updatePassword(currentFbUser, newPassword);
+      if (newPassword) {
+        await updatePassword(currentFbUser, newPassword);
+      }
       await updateDoc(doc(fb.db, "users", currentFbUser.uid), {
         mustChangePassword: false,
         ...(dobValue ? { dateOfBirth: dobValue } : {}),

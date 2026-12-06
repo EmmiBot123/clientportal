@@ -116,14 +116,21 @@ class AuthService extends ChangeNotifier {
     await _auth.sendPasswordResetEmail(email: email.trim());
   }
 
-  Future<void> completeFirstLoginPasswordChange(String newPassword) async {
+  Future<void> completeFirstLoginPasswordChange(
+    String? newPassword, {
+    String? dateOfBirth,
+  }) async {
     final current = _auth.currentUser;
     if (current == null) {
-      throw Exception('Please sign in again before updating your password.');
+      throw Exception('Please sign in again before updating your profile.');
     }
-    await current.updatePassword(newPassword);
+    if (newPassword != null && newPassword.isNotEmpty) {
+      await current.updatePassword(newPassword);
+    }
+    final dob = dateOfBirth?.trim();
     await _db.collection('users').doc(current.uid).update({
       'mustChangePassword': false,
+      if (dob != null && dob.isNotEmpty) 'dateOfBirth': dob,
       'updatedAt': DateTime.now().millisecondsSinceEpoch,
     });
   }

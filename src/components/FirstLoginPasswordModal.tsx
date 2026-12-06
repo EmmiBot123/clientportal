@@ -18,19 +18,22 @@ export function FirstLoginPasswordModal() {
   const confirmId = useId();
   const dobId = useId();
 
-  const open = Boolean(user?.mustChangePassword);
-  const requiresDob = user?.role === "staff";
+  const needsPasswordChange = Boolean(user?.mustChangePassword);
+  const requiresDob = user?.role === "staff" && !user?.dateOfBirth;
+  const open = needsPasswordChange || requiresDob;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
-    if (newPassword.length < 8) {
-      setErrorMsg("New password must be at least 8 characters long.");
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setErrorMsg("Passwords do not match.");
-      return;
+    if (needsPasswordChange) {
+      if (newPassword.length < 8) {
+        setErrorMsg("New password must be at least 8 characters long.");
+        return;
+      }
+      if (newPassword !== confirmPassword) {
+        setErrorMsg("Passwords do not match.");
+        return;
+      }
     }
     if (requiresDob) {
       const todayIso = new Date().toISOString().slice(0, 10);
@@ -47,7 +50,7 @@ export function FirstLoginPasswordModal() {
     setSaving(true);
     try {
       await completeFirstLoginPasswordChange(
-        newPassword,
+        needsPasswordChange ? newPassword : null,
         requiresDob ? dateOfBirth : undefined
       );
       setNewPassword("");
@@ -55,7 +58,7 @@ export function FirstLoginPasswordModal() {
       setDateOfBirth("");
     } catch (err) {
       setErrorMsg(
-        err instanceof Error ? err.message : "Could not update password."
+        err instanceof Error ? err.message : "Could not save your details."
       );
     } finally {
       setSaving(false);
@@ -69,8 +72,10 @@ export function FirstLoginPasswordModal() {
       closeOnBackdrop={false}
       title={requiresDob ? "Complete Your Staff Onboarding" : "Set Your New Password"}
       subtitle={
-        requiresDob
+        requiresDob && needsPasswordChange
           ? "Welcome to TraceSync! Please replace your temporary password and enter your date of birth before continuing."
+          : requiresDob
+          ? "Welcome to TraceSync! Please enter your date of birth before continuing."
           : "Welcome to TraceSync! Please replace your temporary password before continuing."
       }
       maxWidthClass="w-full max-w-md"
@@ -86,52 +91,56 @@ export function FirstLoginPasswordModal() {
           </div>
         ) : null}
 
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between">
-            <label htmlFor={pwdId} className="text-xs font-semibold">
-              New Password (min 8 characters)
-            </label>
-            <button
-              type="button"
-              onClick={() => setShowPwd((p) => !p)}
-              aria-pressed={showPwd}
-              className="inline-flex items-center gap-1 text-xs text-[var(--fg-muted)] hover:text-[var(--fg)]"
-            >
-              {showPwd ? (
-                <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-              ) : (
-                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
-              {showPwd ? "Hide" : "Show"}
-            </button>
-          </div>
-          <input
-            id={pwdId}
-            type={showPwd ? "text" : "password"}
-            required
-            minLength={8}
-            autoComplete="new-password"
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            className="aron-input"
-          />
-        </div>
+        {needsPasswordChange ? (
+          <>
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <label htmlFor={pwdId} className="text-xs font-semibold">
+                  New Password (min 8 characters)
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setShowPwd((p) => !p)}
+                  aria-pressed={showPwd}
+                  className="inline-flex items-center gap-1 text-xs text-[var(--fg-muted)] hover:text-[var(--fg)]"
+                >
+                  {showPwd ? (
+                    <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                  ) : (
+                    <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  {showPwd ? "Hide" : "Show"}
+                </button>
+              </div>
+              <input
+                id={pwdId}
+                type={showPwd ? "text" : "password"}
+                required
+                minLength={8}
+                autoComplete="new-password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                className="aron-input"
+              />
+            </div>
 
-        <div className="space-y-1.5">
-          <label htmlFor={confirmId} className="block text-xs font-semibold">
-            Confirm New Password
-          </label>
-          <input
-            id={confirmId}
-            type={showPwd ? "text" : "password"}
-            required
-            minLength={8}
-            autoComplete="new-password"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            className="aron-input"
-          />
-        </div>
+            <div className="space-y-1.5">
+              <label htmlFor={confirmId} className="block text-xs font-semibold">
+                Confirm New Password
+              </label>
+              <input
+                id={confirmId}
+                type={showPwd ? "text" : "password"}
+                required
+                minLength={8}
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                className="aron-input"
+              />
+            </div>
+          </>
+        ) : null}
 
         {requiresDob ? (
           <div className="space-y-1.5">
