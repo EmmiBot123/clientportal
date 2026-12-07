@@ -244,7 +244,13 @@ class _HomeShellState extends State<HomeShell> {
               icon: const Icon(Icons.add),
               label: const Text('New Project'),
             )
-          : null,
+          : (!isStaff
+              ? FloatingActionButton.extended(
+                  onPressed: _openClientNewProjectSheet,
+                  icon: const Icon(Icons.add),
+                  label: const Text('New Project'),
+                )
+              : null),
       bottomNavigationBar: isAdmin
           ? NavigationBar(
               selectedIndex: _adminNavIdx,
@@ -491,6 +497,9 @@ class _HomeShellState extends State<HomeShell> {
     final descCtrl = TextEditingController();
     final dimCtrl = TextEditingController(text: '100x80');
     final qtyCtrl = TextEditingController(text: '10');
+    bool showDimensions = true;
+    bool showQuantity = true;
+    final customFields = <Map<String, TextEditingController>>[];
 
     await showModalBottomSheet<void>(
       context: context,
@@ -561,26 +570,91 @@ class _HomeShellState extends State<HomeShell> {
                   ),
                 ),
                 const SizedBox(height: 10),
-                Row(
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
                   children: [
-                    Expanded(
-                      child: TextField(
-                        controller: dimCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Dimensions (mm)',
-                        ),
-                      ),
+                    FilterChip(
+                      label: const Text('Dimensions'),
+                      selected: showDimensions,
+                      onSelected: (v) => setSheetState(() => showDimensions = v),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TextField(
-                        controller: qtyCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: 'Quantity'),
-                      ),
+                    FilterChip(
+                      label: const Text('Quantity'),
+                      selected: showQuantity,
+                      onSelected: (v) => setSheetState(() => showQuantity = v),
+                    ),
+                    ActionChip(
+                      avatar: const Icon(Icons.add, size: 16),
+                      label: const Text('Add Field'),
+                      onPressed: () => setSheetState(() {
+                        customFields.add({
+                          'label': TextEditingController(),
+                          'value': TextEditingController(),
+                        });
+                      }),
                     ),
                   ],
                 ),
+                if (showDimensions || showQuantity) ...[
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      if (showDimensions)
+                        Expanded(
+                          child: TextField(
+                            controller: dimCtrl,
+                            decoration: const InputDecoration(
+                              labelText: 'Dimensions (mm)',
+                            ),
+                          ),
+                        ),
+                      if (showDimensions && showQuantity)
+                        const SizedBox(width: 10),
+                      if (showQuantity)
+                        Expanded(
+                          child: TextField(
+                            controller: qtyCtrl,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                              labelText: 'Quantity',
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+                for (int i = 0; i < customFields.length; i++) ...[
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: customFields[i]['label'],
+                          decoration: const InputDecoration(
+                            labelText: 'Field Name',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          controller: customFields[i]['value'],
+                          decoration: const InputDecoration(
+                            labelText: 'Value',
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Remove field',
+                        icon: const Icon(Icons.delete_outline, color: Colors.red),
+                        onPressed: () => setSheetState(() {
+                          customFields.removeAt(i);
+                        }),
+                      ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 14),
                 FilledButton(
                   onPressed: () async {
@@ -602,13 +676,26 @@ class _HomeShellState extends State<HomeShell> {
                       description: descCtrl.text,
                       specs: PcbSpecs(
                         layers: '4 Layers (2oz Copper)',
-                        dimensionsMm: dimCtrl.text.trim(),
+                        dimensionsMm: showDimensions && dimCtrl.text.trim().isNotEmpty
+                            ? dimCtrl.text.trim()
+                            : 'N/A',
                         thicknessMm: '1.6 mm',
                         surfaceFinish: 'ENIG (Gold)',
                         solderMask: 'Aron Emerald Green',
-                        quantity: int.tryParse(qtyCtrl.text) ?? 10,
+                        quantity: showQuantity
+                            ? (int.tryParse(qtyCtrl.text) ?? 10)
+                            : 1,
                         urgency: 'Standard',
                       ),
+                      customFields: customFields
+                          .map(
+                            (cf) => {
+                              'label': cf['label']!.text.trim(),
+                              'value': cf['value']!.text.trim(),
+                            },
+                          )
+                          .where((cf) => cf['label']!.isNotEmpty)
+                          .toList(),
                     );
                     if (ctx.mounted) Navigator.pop(ctx);
                   },
@@ -616,6 +703,97 @@ class _HomeShellState extends State<HomeShell> {
                 ),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openClientNewProjectSheet() async {
+    final titleCtrl = TextEditingController();
+    final descCtrl = TextEditingController();
+    final dimCtrl = TextEditingController(text: '100x80');
+    final qtyCtrl = TextEditingController(text: '10');
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          MediaQuery.of(ctx).viewInsets.bottom + 16,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Submit New Project',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: titleCtrl,
+                decoration: const InputDecoration(labelText: 'Project Title'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: descCtrl,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'Description / Requirements',
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: dimCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Dimensions (mm)',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextField(
+                      controller: qtyCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(labelText: 'Quantity'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              FilledButton(
+                onPressed: () async {
+                  if (titleCtrl.text.trim().isEmpty) return;
+                  await _pcb.createProjectByClient(
+                    client: widget.user,
+                    title: titleCtrl.text,
+                    description: descCtrl.text,
+                    specs: PcbSpecs(
+                      layers: '4 Layers (2oz Copper)',
+                      dimensionsMm: dimCtrl.text.trim().isNotEmpty
+                          ? dimCtrl.text.trim()
+                          : '100x80',
+                      thicknessMm: '1.6 mm',
+                      surfaceFinish: 'ENIG (Gold)',
+                      solderMask: 'Aron Emerald Green',
+                      quantity: int.tryParse(qtyCtrl.text) ?? 10,
+                      urgency: 'Standard',
+                    ),
+                  );
+                  if (ctx.mounted) Navigator.pop(ctx);
+                },
+                child: const Text('Submit Project'),
+              ),
+            ],
           ),
         ),
       ),

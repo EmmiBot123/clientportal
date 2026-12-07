@@ -150,19 +150,33 @@ class PcbService {
     required String title,
     required String description,
     required PcbSpecs specs,
+    List<Map<String, String>>? customFields,
   }) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     final initialStage = staff != null ? 'Assigned' : 'Request Submitted';
+    final safeDesc = description.trim().isNotEmpty
+        ? description.trim()
+        : 'Project scope and specifications.';
+    final cleanCustomFields = (customFields ?? const [])
+        .map(
+          (f) => {
+            'label': (f['label'] ?? '').trim(),
+            'value': (f['value'] ?? '').trim(),
+          },
+        )
+        .where((f) => f['label']!.isNotEmpty)
+        .toList();
     final ref = _db.collection('projects').doc();
     await ref.set({
       'title': title.trim(),
-      'description': description.trim(),
+      'description': safeDesc,
       'clientId': client.uid,
       'clientName': client.name,
       'clientEmail': client.email,
       if (client.phone != null && client.phone!.isNotEmpty)
         'clientPhone': client.phone,
       'pcbSpecs': specs.toMap(),
+      if (cleanCustomFields.isNotEmpty) 'customFields': cleanCustomFields,
       'attachments': <Map<String, dynamic>>[],
       'stage': initialStage,
       'customStages': kPcbStages,
@@ -192,6 +206,56 @@ class PcbService {
           ? '$adminName created "${title.trim()}" and assigned ${staff.name}.'
           : '$adminName created "${title.trim()}" for your account.',
       'type': 'assigned',
+      'read': false,
+      'createdAt': now,
+    });
+
+    return ref.id;
+  }
+
+  Future<String> createProjectByClient({
+    required AppUser client,
+    required String title,
+    required String description,
+    required PcbSpecs specs,
+  }) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final safeDesc = description.trim().isNotEmpty
+        ? description.trim()
+        : 'Project scope and specifications.';
+    final ref = _db.collection('projects').doc();
+    await ref.set({
+      'title': title.trim(),
+      'description': safeDesc,
+      'clientId': client.uid,
+      'clientName': client.name,
+      'clientEmail': client.email,
+      'clientPhone': client.phone ?? '',
+      'pcbSpecs': specs.toMap(),
+      'attachments': <Map<String, dynamic>>[],
+      'stage': 'Request Submitted',
+      'assignedStaffId': null,
+      'assignedStaffName': null,
+      'stageHistory': [
+        {
+          'stage': 'Request Submitted',
+          'note': 'PCB work request submitted by client.',
+          'updatedBy': client.name,
+          'updatedAt': now,
+        },
+      ],
+      'createdAt': now,
+      'updatedAt': now,
+    });
+
+    await _db.collection('notifications').add({
+      'recipientRole': 'admin',
+      'recipientUid': null,
+      'projectId': ref.id,
+      'projectTitle': title.trim(),
+      'title': 'New PCB Request Submitted',
+      'body': '${client.name} requested ${specs.layers} (${specs.dimensionsMm}).',
+      'type': 'new_request',
       'read': false,
       'createdAt': now,
     });
