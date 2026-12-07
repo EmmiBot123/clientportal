@@ -13,6 +13,7 @@ interface TeamCallModalProps {
   currentUser: AppUser;
   users: AppUser[];
   project?: PcbProject | null;
+  clientProjects?: PcbProject[];
   onStartDirectCall: (target: OutgoingCallTarget) => void;
   onStartGroupCall: (req: OutgoingGroupCallRequest) => void;
 }
@@ -58,10 +59,12 @@ function TeamCallModalInner({
   currentUser,
   users,
   project,
+  clientProjects,
   onStartDirectCall,
   onStartGroupCall,
 }: TeamCallModalProps) {
   const [tab, setTab] = useState<"direct" | "group">("direct");
+  const [roleSegment, setRoleSegment] = useState<"team" | "clients">("team");
   const [search, setSearch] = useState("");
   const [groupTitle, setGroupTitle] = useState(
     project ? `${project.title} Sync` : "TraceSync Engineering Sync"
@@ -79,9 +82,23 @@ function TeamCallModalInner({
   });
 
   const callableUsers = useMemo(() => {
+    const isClient = currentUser.role === "client";
+    const allowedStaffIds = new Set<string>();
+    if (project?.assignedStaffId) {
+      allowedStaffIds.add(project.assignedStaffId);
+    } else if (clientProjects) {
+      for (const p of clientProjects) {
+        if (p.assignedStaffId) allowedStaffIds.add(p.assignedStaffId);
+      }
+    }
+
     const q = search.trim().toLowerCase();
     return users
       .filter((u) => u.uid !== currentUser.uid)
+      .filter((u) => {
+        if (!isClient) return true;
+        return u.role === "admin" || allowedStaffIds.has(u.uid);
+      })
       .filter((u) => {
         if (!q) return true;
         return (
@@ -95,8 +112,22 @@ function TeamCallModalInner({
         const order = { admin: 0, staff: 1, client: 2 };
         return order[a.role] - order[b.role] || a.name.localeCompare(b.name);
       });
-  }, [users, currentUser.uid, search]);
+  }, [users, currentUser.uid, currentUser.role, project, clientProjects, search]);
 
+  const teamUsers = useMemo(
+    () => callableUsers.filter((u) => u.role === "admin" || u.role === "staff"),
+    [callableUsers]
+  );
+  const clientUsers = useMemo(
+    () => callableUsers.filter((u) => u.role === "client"),
+    [callableUsers]
+  );
+  const displayedUsers =
+    currentUser.role === "client"
+      ? callableUsers
+      : roleSegment === "team"
+      ? teamUsers
+      : clientUsers;
   const toggleUid = (uid: string) => {
     setSelectedUids((prev) =>
       prev.includes(uid) ? prev.filter((id) => id !== uid) : [...prev, uid]
@@ -138,17 +169,13 @@ function TeamCallModalInner({
       maxWidthClass="max-w-xl"
     >
       <div className="space-y-4">
-        <div className="flex gap-2 rounded-xl bg-[var(--card-muted)] p-1" role="tablist">
+        <div className="cred-tab-bar" role="tablist">
           <button
             type="button"
             role="tab"
             aria-selected={tab === "direct"}
             onClick={() => setTab("direct")}
-            className={`min-h-[40px] flex-1 rounded-lg text-xs font-semibold transition ${
-              tab === "direct"
-                ? "bg-emerald-600 text-white"
-                : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
-            }`}
+            className={`cred-tab-pill flex-1 ${tab === "direct" ? "is-active" : ""}`}
           >
             1-on-1 Call
           </button>
@@ -157,11 +184,7 @@ function TeamCallModalInner({
             role="tab"
             aria-selected={tab === "group"}
             onClick={() => setTab("group")}
-            className={`min-h-[40px] flex-1 rounded-lg text-xs font-semibold transition ${
-              tab === "group"
-                ? "bg-emerald-600 text-white"
-                : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
-            }`}
+            className={`cred-tab-pill flex-1 ${tab === "group" ? "is-active" : ""}`}
           >
             Create Group Call
           </button>
@@ -181,14 +204,41 @@ function TeamCallModalInner({
           />
         </div>
 
+        {currentUser.role !== "client" ? (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setRoleSegment("team")}
+              className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                roleSegment === "team"
+                  ? "bg-slate-900 text-white"
+                  : "border border-[var(--border-col)] bg-white text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Staff &amp; Admin ({teamUsers.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setRoleSegment("clients")}
+              className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                roleSegment === "clients"
+                  ? "bg-slate-900 text-white"
+                  : "border border-[var(--border-col)] bg-white text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Clients ({clientUsers.length})
+            </button>
+          </div>
+        ) : null}
+
         {tab === "direct" ? (
           <ul className="max-h-80 space-y-2 overflow-y-auto pr-1">
-            {callableUsers.length === 0 ? (
+            {displayedUsers.length === 0 ? (
               <li className="rounded-xl border border-dashed border-[var(--border-col)] p-6 text-center text-xs text-[var(--fg-muted)]">
                 No matching users found.
               </li>
             ) : (
-              callableUsers.map((u) => (
+              displayedUsers.map((u) => (
                 <li
                   key={u.uid}
                   className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-col)] bg-[var(--card-muted)]/40 p-3"
@@ -287,7 +337,7 @@ function TeamCallModalInner({
                 Select Participants ({selectedUids.length} selected):
               </p>
               <ul className="max-h-56 space-y-1.5 overflow-y-auto pr-1">
-                {callableUsers.map((u) => {
+                {displayedUsers.map((u) => {
                   const checked = selectedUids.includes(u.uid);
                   return (
                     <li key={u.uid}>

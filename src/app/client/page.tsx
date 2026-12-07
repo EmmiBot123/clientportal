@@ -8,7 +8,6 @@ import {
   Image as ImageIcon,
   MessageSquare,
   Phone,
-  Plus,
   UserCheck,
   Users,
   Video,
@@ -22,8 +21,7 @@ import { DfmChecklistCard } from "@/components/DfmChecklistCard";
 import { GroupCallModal, type OutgoingGroupCallRequest } from "@/components/GroupCallModal";
 import { ImageGalleryModal } from "@/components/ImageGalleryModal";
 import { MeetingScheduler } from "@/components/MeetingScheduler";
-import { ModalDialog } from "@/components/ModalDialog";
-import { PcbRequestForm } from "@/components/PcbRequestForm";
+import { PcbWorkingOverlay } from "@/components/PcbWorkingOverlay";
 import { ProjectChat } from "@/components/ProjectChat";
 import { ProjectReportButton } from "@/components/ProjectReportButton";
 import { ShippingTrackerCard } from "@/components/ShippingTrackerCard";
@@ -71,7 +69,6 @@ export default function ClientPortalPage() {
   const [outgoingCall, setOutgoingCall] = useState<OutgoingCallTarget | null>(null);
   const [outgoingGroup, setOutgoingGroup] = useState<OutgoingGroupCallRequest | null>(null);
   const [showTeamCall, setShowTeamCall] = useState(false);
-  const [showNewProject, setShowNewProject] = useState(false);
   const [activeTab, setActiveTab] = useState<"stages" | "dfm" | "photos" | "chat" | "calls">("stages");
 
   useEffect(() => {
@@ -152,7 +149,7 @@ export default function ClientPortalPage() {
   useEffect(() => {
     const projectId = selectedProject?.id || null;
     const unsubImg = subscribeProjectImages(projectId, setImages);
-    const unsubMsg = subscribeProjectMessages(projectId, setMessages, "staff_client");
+    const unsubMsg = subscribeProjectMessages(projectId, setMessages, "group");
     const unsubMeet = subscribeProjectMeetings(projectId, setMeetings);
     const unsubCalls = subscribeProjectCalls(projectId, user, setCalls);
     const unsubGroupCalls = subscribeProjectGroupCalls(projectId, user, setGroupCalls);
@@ -208,6 +205,7 @@ export default function ClientPortalPage() {
 
   return (
     <div className="flex min-h-dvh flex-col">
+      <PcbWorkingOverlay />
       <AppNavbar />
       <DemoBanner />
 
@@ -219,14 +217,6 @@ export default function ClientPortalPage() {
               Track project status, stage progress, and engineering updates
             </span>
           </div>
-          <button
-            type="button"
-            onClick={() => setShowNewProject(true)}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-700"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            New Project
-          </button>
         </div>
 
         <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -251,244 +241,248 @@ export default function ClientPortalPage() {
         </section>
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <aside className="space-y-3 lg:col-span-4">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--fg-muted)]">
-                  Projects ({filteredProjects.length})
-                </h2>
-                <select
-                  aria-label="Filter projects"
-                  value={projectFilter}
-                  onChange={(e) =>
-                    setProjectFilter(e.target.value as "all" | "active" | "completed")
-                  }
-                  className="rounded-md border border-[var(--border-col)] bg-[var(--card)] px-2 py-1 text-xs font-medium"
-                >
-                  <option value="all">All</option>
-                  <option value="active">Active</option>
-                  <option value="completed">Completed</option>
-                </select>
+          <aside className="space-y-3 lg:col-span-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--fg-muted)]">
+                Projects ({filteredProjects.length})
+              </h2>
+              <select
+                aria-label="Filter projects"
+                value={projectFilter}
+                onChange={(e) =>
+                  setProjectFilter(e.target.value as "all" | "active" | "completed")
+                }
+                className="rounded-md border border-[var(--border-col)] bg-[var(--card)] px-2 py-1 text-xs font-medium"
+              >
+                <option value="all">All</option>
+                <option value="active">Active</option>
+                <option value="completed">Completed</option>
+              </select>
+            </div>
+
+            {projects.length > 0 ? (
+              <input
+                type="search"
+                value={projectSearch}
+                onChange={(e) => setProjectSearch(e.target.value)}
+                placeholder="Search projects..."
+                className="aron-input !min-h-[38px] text-xs"
+              />
+            ) : null}
+
+            {projects.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-[var(--border-col)] bg-[var(--card)] p-6 text-center">
+                <CircuitBoard className="mx-auto h-8 w-8 text-[var(--fg-muted)]" aria-hidden="true" />
+                <p className="mt-2 text-sm font-medium">No projects assigned yet</p>
+                <p className="mt-1 text-xs text-[var(--fg-muted)]">
+                  TraceSync Admin will create your project and assign an engineer shortly.
+                </p>
               </div>
-
-              {projects.length > 0 ? (
-                <input
-                  type="search"
-                  value={projectSearch}
-                  onChange={(e) => setProjectSearch(e.target.value)}
-                  placeholder="Search projects..."
-                  className="aron-input !min-h-[38px] text-xs"
-                />
-              ) : null}
-
-              {projects.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-[var(--border-col)] bg-[var(--card)] p-6 text-center">
-                  <CircuitBoard className="mx-auto h-8 w-8 text-[var(--fg-muted)]" aria-hidden="true" />
-                  <p className="mt-2 text-sm font-medium">No projects assigned yet</p>
-                  <p className="mt-1 text-xs text-[var(--fg-muted)]">
-                    TraceSync Admin will create your project and assign an engineer shortly.
-                  </p>
-                </div>
-              ) : filteredProjects.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-[var(--border-col)] bg-[var(--card)] p-6 text-center text-xs text-[var(--fg-muted)]">
-                  No projects match your filter.
-                </div>
-              ) : (
-                <div className="space-y-2.5">
-                  {filteredProjects.map((p) => {
-                    const active = p.id === selectedProject?.id;
-                    return (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => setSelectedId(p.id)}
-                        className={`w-full rounded-lg border p-4 text-start transition ${
-                          active
-                            ? "border-emerald-500 bg-emerald-500/10 ring-1 ring-emerald-500/30"
-                            : "border-[var(--border-col)] bg-[var(--card)] hover:border-[var(--brand)]"
+            ) : filteredProjects.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-[var(--border-col)] bg-[var(--card)] p-6 text-center text-xs text-[var(--fg-muted)]">
+                No projects match your filter.
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {filteredProjects.map((p) => {
+                  const active = p.id === selectedProject?.id;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => setSelectedId(p.id)}
+                      className={`cred-card cred-project-tile w-full p-4 text-start transition ${active
+                        ? "!border-slate-900 ring-2 ring-slate-900/10"
+                        : "hover:!border-slate-400"
                         }`}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <span className="font-semibold leading-snug">{p.title}</span>
-                          <div className="flex shrink-0 items-center gap-1.5">
-                            {unreadByProject[p.id] ? (
-                              <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
-                                {unreadByProject[p.id]} msg
-                              </span>
-                            ) : null}
-                            <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-500">
-                              {p.pcbSpecs.urgency}
-                            </span>
-                          </div>
-                        </div>
-                        <p className="mt-1 text-xs text-[var(--fg-muted)]">
-                          {p.pcbSpecs.layers} • {p.pcbSpecs.dimensionsMm} • Qty {p.pcbSpecs.quantity}
-                        </p>
-                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                          <span className="rounded-md bg-emerald-500/15 px-2 py-0.5 font-semibold text-emerald-500">
-                            {p.stage} ({getStageProgressPercent(p.stage, p.customStages)}%)
-                          </span>
-                          <span className="text-[var(--fg-muted)]">
-                            {p.assignedStaffName ? `Eng: ${p.assignedStaffName}` : "Awaiting assignment"}
-                          </span>
-                        </div>
-                        <progress
-                          value={getStageProgressPercent(p.stage, p.customStages)}
-                          max={100}
-                          aria-label={`${p.title} progress ${getStageProgressPercent(p.stage, p.customStages)}%`}
-                          className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full"
-                        />
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </aside>
-
-            <section className="space-y-6 lg:col-span-8">
-              {selectedProject ? (
-                <>
-                  <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-5">
-                    <div className="flex flex-wrap items-start justify-between gap-4">
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="rounded-md bg-emerald-500/15 px-2.5 py-0.5 text-xs font-semibold text-emerald-500">
-                            {selectedProject.stage}
-                          </span>
-                          <span className="font-mono text-xs text-[var(--fg-muted)]">
-                            ID: {selectedProject.id}
-                          </span>
-                          {selectedProject.quotedAmount !== undefined ? (
-                            <span className="rounded-md bg-sky-500/15 px-2.5 py-0.5 text-xs font-semibold text-sky-400">
-                              Quote: {selectedProject.currency || "INR"}{" "}
-                              {selectedProject.quotedAmount.toLocaleString()} • ETA{" "}
-                              {selectedProject.estimatedDays || 7}d
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="font-semibold leading-snug">{p.title}</span>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          {unreadByProject[p.id] ? (
+                            <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                              {unreadByProject[p.id]} msg
                             </span>
                           ) : null}
+                          <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-500">
+                            {p.pcbSpecs.urgency}
+                          </span>
                         </div>
-                        <h2 className="mt-2 text-xl font-bold">{selectedProject.title}</h2>
-                        <p className="mt-1.5 text-sm leading-relaxed text-[var(--fg-muted)]">
-                          {selectedProject.description}
-                        </p>
                       </div>
+                      <p className="mt-1 text-xs text-[var(--fg-muted)]">
+                        {p.pcbSpecs.layers} • {p.pcbSpecs.dimensionsMm} • Qty {p.pcbSpecs.quantity}
+                      </p>
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="rounded-md bg-emerald-500/15 px-2 py-0.5 font-semibold text-emerald-500">
+                          {p.stage} ({getStageProgressPercent(p.stage, p.customStages)}%)
+                        </span>
+                        <span className="text-[var(--fg-muted)]">
+                          {p.assignedStaffName ? `Eng: ${p.assignedStaffName}` : "Awaiting assignment"}
+                        </span>
+                      </div>
+                      <progress
+                        value={getStageProgressPercent(p.stage, p.customStages)}
+                        max={100}
+                        aria-label={`${p.title} progress ${getStageProgressPercent(p.stage, p.customStages)}%`}
+                        className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full"
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </aside>
 
+          <section className="space-y-6 lg:col-span-8">
+            {selectedProject ? (
+              <div key={selectedProject.id} className="cred-detail-enter space-y-6">
+                <div className="cred-card p-6">
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          disabled={!selectedProject.assignedStaffId}
-                          onClick={() => {
-                            if (!selectedProject.assignedStaffId) return;
-                            setOutgoingCall({
-                              project: selectedProject,
-                              calleeUid: selectedProject.assignedStaffId,
-                              calleeName: selectedProject.assignedStaffName || "Staff Engineer",
-                              callType: "audio",
-                            });
-                          }}
-                          className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--border-col)] bg-[var(--card-muted)] px-4 text-sm font-semibold transition hover:border-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                          <Phone className="h-4 w-4 text-emerald-500" aria-hidden="true" />
-                          Voice Call Staff
-                        </button>
-                        <button
-                          type="button"
-                          disabled={!selectedProject.assignedStaffId}
-                          onClick={() => {
-                            if (!selectedProject.assignedStaffId) return;
-                            setOutgoingCall({
-                              project: selectedProject,
-                              calleeUid: selectedProject.assignedStaffId,
-                              calleeName: selectedProject.assignedStaffName || "Staff Engineer",
-                              callType: "video",
-                            });
-                          }}
-                          className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                          <Video className="h-4 w-4" aria-hidden="true" />
-                          Video &amp; Screen Call
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setShowTeamCall(true)}
-                          className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--border-col)] bg-[var(--card-muted)] px-4 text-sm font-semibold transition hover:border-emerald-500"
-                        >
-                          <Users className="h-4 w-4 text-emerald-500" aria-hidden="true" />
-                          Call Admin / Group
-                        </button>
-                        <ProjectReportButton project={selectedProject} images={images} />
+                        <span className="rounded-md bg-emerald-500/15 px-2.5 py-0.5 text-xs font-semibold text-emerald-500">
+                          {selectedProject.stage}
+                        </span>
+                        <span className="font-mono text-xs text-[var(--fg-muted)]">
+                          ID: {selectedProject.id}
+                        </span>
+                        {selectedProject.quotedAmount !== undefined ? (
+                          <span className="rounded-md bg-sky-500/15 px-2.5 py-0.5 text-xs font-semibold text-sky-400">
+                            Quote: {selectedProject.currency || "INR"}{" "}
+                            {selectedProject.quotedAmount.toLocaleString()} • ETA{" "}
+                            {selectedProject.estimatedDays || 7}d
+                          </span>
+                        ) : null}
                       </div>
+                      <h2 className="mt-2 text-xl font-bold">{selectedProject.title}</h2>
+                      <p className="mt-1.5 text-sm leading-relaxed text-[var(--fg-muted)]">
+                        {selectedProject.description}
+                      </p>
                     </div>
 
-                    <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl border border-[var(--border-col)] bg-[var(--card-muted)]/50 p-3.5 text-xs sm:grid-cols-4">
-                      <div>
-                        <span className="text-[var(--fg-muted)]">Stackup</span>
-                        <p className="mt-0.5 font-semibold">{selectedProject.pcbSpecs.layers}</p>
-                      </div>
-                      <div>
-                        <span className="text-[var(--fg-muted)]">Size &amp; Finish</span>
-                        <p className="mt-0.5 font-semibold">
-                          {selectedProject.pcbSpecs.dimensionsMm} • {selectedProject.pcbSpecs.surfaceFinish}
-                        </p>
-                      </div>
-                      <div>
-                        <span className="text-[var(--fg-muted)]">Solder Mask</span>
-                        <p className="mt-0.5 font-semibold">
-                          {selectedProject.pcbSpecs.solderMask} ({selectedProject.pcbSpecs.thicknessMm})
-                        </p>
-                      </div>
-                      <div>
-                        <span className="text-[var(--fg-muted)]">Assigned Engineer</span>
-                        <p className="mt-0.5 flex items-center gap-1 font-semibold">
-                          <UserCheck className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
-                          {selectedProject.assignedStaffName || "Pending Admin"}
-                        </p>
-                      </div>
-                      {(selectedProject.customFields || []).map((cf, idx) => (
-                        <div key={`${cf.label}-${idx}`}>
-                          <span className="text-[var(--fg-muted)]">{cf.label}</span>
-                          <p className="mt-0.5 font-semibold">{cf.value || "—"}</p>
-                        </div>
-                      ))}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={!selectedProject.assignedStaffId}
+                        onClick={() => {
+                          if (!selectedProject.assignedStaffId) return;
+                          setOutgoingCall({
+                            project: selectedProject,
+                            calleeUid: selectedProject.assignedStaffId,
+                            calleeName: selectedProject.assignedStaffName || "Staff Engineer",
+                            callType: "audio",
+                          });
+                        }}
+                        className="cred-btn-secondary disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <Phone className="h-4 w-4 text-emerald-600" aria-hidden="true" />
+                        Voice Call Staff
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!selectedProject.assignedStaffId}
+                        onClick={() => {
+                          if (!selectedProject.assignedStaffId) return;
+                          setOutgoingCall({
+                            project: selectedProject,
+                            calleeUid: selectedProject.assignedStaffId,
+                            calleeName: selectedProject.assignedStaffName || "Staff Engineer",
+                            callType: "video",
+                          });
+                        }}
+                        className="cred-btn-primary disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <Video className="h-4 w-4" aria-hidden="true" />
+                        Video &amp; Screen Call
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowTeamCall(true)}
+                        className="cred-btn-secondary"
+                      >
+                        <Users className="h-4 w-4 text-emerald-600" aria-hidden="true" />
+                        Call Admin / Group
+                      </button>
+                      <ProjectReportButton project={selectedProject} images={images} />
                     </div>
-
-                    <AttachmentList
-                      attachments={selectedProject.attachments}
-                      projectId={selectedProject.id}
-                    />
                   </div>
 
-                  <nav
-                    aria-label="Project sections"
-                    className="flex flex-wrap items-center gap-1 border-b border-[var(--border-col)]"
-                  >
-                    {(
-                      [
-                        { id: "stages", label: "Stage Progress" },
-                        { id: "dfm", label: "DFM & Shipping" },
-                        { id: "photos", label: `Photos (${images.length})` },
-                        { id: "chat", label: `Chat (${messages.length})` },
-                        { id: "calls", label: `Calls & Meetings (${calls.length + groupCalls.length + meetings.length})` },
-                      ] as const
-                    ).map((t) => (
+                  <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl border border-[var(--border-col)] bg-[var(--card-muted)]/50 p-3.5 text-xs sm:grid-cols-4">
+                    <div>
+                      <span className="text-[var(--fg-muted)]">Stackup</span>
+                      <p className="mt-0.5 font-semibold">{selectedProject.pcbSpecs.layers}</p>
+                    </div>
+                    <div>
+                      <span className="text-[var(--fg-muted)]">Size &amp; Finish</span>
+                      <p className="mt-0.5 font-semibold">
+                        {selectedProject.pcbSpecs.dimensionsMm} • {selectedProject.pcbSpecs.surfaceFinish}
+                      </p>
+                    </div>
+                    <div>
+                      <span className="text-[var(--fg-muted)]">Solder Mask</span>
+                      <p className="mt-0.5 font-semibold">
+                        {selectedProject.pcbSpecs.solderMask} ({selectedProject.pcbSpecs.thicknessMm})
+                      </p>
+                    </div>
+                    <div>
+                      <span className="text-[var(--fg-muted)]">Assigned Engineer</span>
+                      <p className="mt-0.5 flex items-center gap-1 font-semibold">
+                        <UserCheck className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
+                        {selectedProject.assignedStaffName || "Pending Admin"}
+                      </p>
+                    </div>
+                    {(selectedProject.customFields || []).map((cf, idx) => (
+                      <div key={`${cf.label}-${idx}`}>
+                        <span className="text-[var(--fg-muted)]">{cf.label}</span>
+                        <p className="mt-0.5 font-semibold">{cf.value || "—"}</p>
+                      </div>
+                    ))}
+                  </div>
+
+                  <AttachmentList
+                    attachments={selectedProject.attachments}
+                    projectId={selectedProject.id}
+                  />
+                </div>
+
+                <nav
+                  aria-label="Project sections"
+                  className="cred-tab-bar"
+                >
+                  {(
+                    [
+                      { id: "stages", label: "Stages" },
+                      { id: "chat", label: `Chat (${messages.length})` },
+                      { id: "calls", label: `Calls (${calls.length + groupCalls.length + meetings.length})` },
+                      { id: "photos", label: `Photos (${images.length})` },
+                      ...(selectedProject.showDfmAndShipping
+                        ? [{ id: "dfm", label: "DFM & Shipping" } as const]
+                        : []),
+                    ] as const
+                  ).map((t) => {
+                    const effectiveTab =
+                      activeTab === "dfm" && !selectedProject.showDfmAndShipping
+                        ? "stages"
+                        : activeTab;
+                    return (
                       <button
                         key={t.id}
                         type="button"
                         onClick={() => setActiveTab(t.id)}
-                        className={`border-b-2 px-4 py-2 text-sm font-medium transition ${
-                          activeTab === t.id
-                            ? "border-emerald-500 text-[var(--fg)]"
-                            : "border-transparent text-[var(--fg-muted)] hover:text-[var(--fg)]"
-                        }`}
+                        className={`cred-tab-pill ${effectiveTab === t.id ? "is-active" : ""
+                          }`}
                       >
                         {t.label}
                       </button>
-                    ))}
-                  </nav>
+                    );
+                  })}
+                </nav>
 
-                  {activeTab === "stages" ? (
+                {(activeTab === "stages" || (activeTab === "dfm" && !selectedProject.showDfmAndShipping)) ? (
                   <div className="space-y-5">
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                      <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-4">
-                        <span className="text-xs text-[var(--fg-muted)]">Estimated Quote</span>
+                      <div className="cred-card p-4">
+                        <span className="cred-kicker">Estimated Quote</span>
                         <p className="mt-1 text-lg font-semibold">
                           {selectedProject.quotedAmount !== undefined
                             ? `${selectedProject.currency || "INR"} ${selectedProject.quotedAmount.toLocaleString()}`
@@ -529,8 +523,8 @@ export default function ClientPortalPage() {
                           </div>
                         ) : null}
                       </div>
-                      <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-4">
-                        <span className="text-xs text-[var(--fg-muted)]">Production Specs</span>
+                      <div className="cred-card p-4">
+                        <span className="cred-kicker">Production Specs</span>
                         <p className="mt-1 text-sm font-semibold">
                           Qty {selectedProject.pcbSpecs.quantity} • {selectedProject.pcbSpecs.urgency}
                         </p>
@@ -538,8 +532,8 @@ export default function ClientPortalPage() {
                           {selectedProject.pcbSpecs.thicknessMm} • {selectedProject.pcbSpecs.surfaceFinish}
                         </p>
                       </div>
-                      <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-4">
-                        <span className="text-xs text-[var(--fg-muted)]">Deliverables &amp; Activity</span>
+                      <div className="cred-card p-4">
+                        <span className="cred-kicker">Deliverables &amp; Activity</span>
                         <p className="mt-1 text-sm font-semibold">
                           {images.length} Photos • {selectedProject.attachments.length} Files
                         </p>
@@ -549,8 +543,8 @@ export default function ClientPortalPage() {
                       </div>
                     </div>
 
-                    <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-5">
-                      <h3 className="mb-4 text-base font-semibold">
+                    <div className="cred-card p-6">
+                      <h3 className="mb-4 text-base font-extrabold tracking-tight">
                         Live Stage Progress
                       </h3>
                       <StageTimeline
@@ -560,9 +554,9 @@ export default function ClientPortalPage() {
                       />
                     </div>
                   </div>
-                  ) : null}
+                ) : null}
 
-                  {activeTab === "dfm" ? (
+                {activeTab === "dfm" && selectedProject.showDfmAndShipping ? (
                   <div className="space-y-5">
                     <DfmChecklistCard
                       project={selectedProject}
@@ -575,9 +569,9 @@ export default function ClientPortalPage() {
                       editable={false}
                     />
                   </div>
-                  ) : null}
+                ) : null}
 
-                  {activeTab === "photos" ? (
+                {activeTab === "photos" ? (
                   <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-5">
                     <h3 className="mb-4 flex items-center gap-2 text-base font-bold">
                       <ImageIcon className="h-4 w-4 text-emerald-500" aria-hidden="true" />
@@ -620,45 +614,45 @@ export default function ClientPortalPage() {
                       </div>
                     ) : null}
                   </div>
-                  ) : null}
+                ) : null}
 
-                  {activeTab === "calls" ? (
+                {activeTab === "calls" ? (
                   <div className="space-y-6">
-                  <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-5">
-                    <h3 className="mb-3 text-base font-bold">
-                      Call History ({calls.length + groupCalls.length})
-                    </h3>
-                    <CallHistoryList calls={calls} groupCalls={groupCalls} />
-                  </div>
+                    <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-5">
+                      <h3 className="mb-3 text-base font-bold">
+                        Call History ({calls.length + groupCalls.length})
+                      </h3>
+                      <CallHistoryList calls={calls} groupCalls={groupCalls} />
+                    </div>
 
-                  <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-5">
-                    <h3 className="mb-3 text-base font-bold">
-                      Scheduled Calls &amp; Reviews ({meetings.length})
-                    </h3>
-                    <MeetingScheduler
-                      project={selectedProject}
-                      currentUser={user}
-                      meetings={meetings}
-                      onStartCall={(callType) => {
-                        if (!selectedProject.assignedStaffId) return;
-                        setOutgoingCall({
-                          project: selectedProject,
-                          calleeUid: selectedProject.assignedStaffId,
-                          calleeName:
-                            selectedProject.assignedStaffName || "Staff Engineer",
-                          callType,
-                        });
-                      }}
-                    />
+                    <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-5">
+                      <h3 className="mb-3 text-base font-bold">
+                        Scheduled Calls &amp; Reviews ({meetings.length})
+                      </h3>
+                      <MeetingScheduler
+                        project={selectedProject}
+                        currentUser={user}
+                        meetings={meetings}
+                        onStartCall={(callType) => {
+                          if (!selectedProject.assignedStaffId) return;
+                          setOutgoingCall({
+                            project: selectedProject,
+                            calleeUid: selectedProject.assignedStaffId,
+                            calleeName:
+                              selectedProject.assignedStaffName || "Staff Engineer",
+                            callType,
+                          });
+                        }}
+                      />
+                    </div>
                   </div>
-                  </div>
-                  ) : null}
+                ) : null}
 
-                  {activeTab === "chat" ? (
+                {activeTab === "chat" ? (
                   <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-5">
                     <h3 className="mb-3 flex items-center gap-2 text-base font-bold">
-                      <MessageSquare className="h-4 w-4 text-emerald-500" aria-hidden="true" />
-                      Direct Chat with Assigned Staff
+                      <MessageSquare className="h-4 w-4 text-emerald-600" aria-hidden="true" />
+                      Group Chat (Client, Admin &amp; Staff)
                     </h3>
                     <ProjectChat
                       project={selectedProject}
@@ -675,15 +669,15 @@ export default function ClientPortalPage() {
                       }}
                     />
                   </div>
-                  ) : null}
-                </>
-              ) : (
-                <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-10 text-center text-sm text-[var(--fg-muted)]">
-                  Select a project from the left to view its live status.
-                </div>
-              )}
-            </section>
-          </div>
+                ) : null}
+              </div>
+            ) : (
+              <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-10 text-center text-sm text-[var(--fg-muted)]">
+                Select a project from the left to view its live status.
+              </div>
+            )}
+          </section>
+        </div>
       </main>
 
       <CallModal
@@ -706,27 +700,10 @@ export default function ClientPortalPage() {
           currentUser={user}
           users={allUsers}
           project={selectedProject}
+          clientProjects={projects}
           onStartDirectCall={setOutgoingCall}
           onStartGroupCall={setOutgoingGroup}
         />
-      ) : null}
-
-      {user ? (
-        <ModalDialog
-          open={showNewProject}
-          onClose={() => setShowNewProject(false)}
-          title="Submit New Project"
-          subtitle="Provide your project specifications and optional Gerber / schematic files."
-          maxWidthClass="w-full max-w-2xl"
-        >
-          <PcbRequestForm
-            client={user}
-            onSubmitted={(newId) => {
-              setShowNewProject(false);
-              setSelectedId(newId);
-            }}
-          />
-        </ModalDialog>
       ) : null}
     </div>
   );

@@ -17,7 +17,6 @@ import { sendProjectMessage, subscribeProjectMessages } from "@/lib/pcb-service"
 import type {
   AppUser,
   CallType,
-  ChatChannel,
   PcbProject,
   ProjectMessage,
   ReplyPreview,
@@ -60,9 +59,6 @@ export function ProjectChat({
   messages: externalMessages,
   onStartCall,
 }: ProjectChatProps) {
-  const defaultChannel: ChatChannel =
-    currentUser.role === "admin" ? "group" : "staff_client";
-  const [activeChannel, setActiveChannel] = useState<ChatChannel>(defaultChannel);
   const [subscribedMessages, setSubscribedMessages] = useState<ProjectMessage[]>([]);
   const [text, setText] = useState("");
   const [photoFile, setPhotoFile] = useState<File | null>(null);
@@ -80,41 +76,18 @@ export function ProjectChat({
     return subscribeProjectMessages(
       project.id,
       setSubscribedMessages,
-      activeChannel
+      "group"
     );
-  }, [externalMessages, project.id, activeChannel]);
+  }, [externalMessages, project.id]);
 
   const messages = React.useMemo(() => {
     if (externalMessages) {
       return externalMessages.filter(
-        (m) => (m.channel || "group") === activeChannel
+        (m) => (m.channel || "group") === "group"
       );
     }
     return subscribedMessages;
-  }, [externalMessages, subscribedMessages, activeChannel]);
-
-  const channelTabs: Array<{ id: ChatChannel; label: string }> =
-    currentUser.role === "client"
-      ? [
-          { id: "staff_client", label: "Staff Chat" },
-          { id: "client_admin", label: "Admin Chat" },
-          { id: "group", label: "Group Chat" },
-        ]
-      : currentUser.role === "staff"
-      ? [
-          { id: "staff_client", label: "Client Chat" },
-          { id: "staff_admin", label: "Admin Chat" },
-          { id: "group", label: "Group Chat" },
-        ]
-      : [
-          { id: "group", label: "Group Chat" },
-          { id: "client_admin", label: "Client Chat" },
-          { id: "staff_admin", label: "Staff Chat" },
-          { id: "staff_client", label: "Staff ↔ Client (Oversight)" },
-        ];
-
-  const isReadOnlyOversight =
-    currentUser.role === "admin" && activeChannel === "staff_client";
+  }, [externalMessages, subscribedMessages]);
 
   useEffect(() => {
     const el = listRef.current;
@@ -129,33 +102,8 @@ export function ProjectChat({
     };
   }, [photoPreview]);
 
-  const peerName =
-    activeChannel === "group"
-      ? `${project.title} — Group`
-      : activeChannel === "client_admin"
-      ? currentUser.role === "client"
-        ? "Admin Support"
-        : project.clientName
-      : activeChannel === "staff_admin"
-      ? currentUser.role === "staff"
-        ? "Admin Desk"
-        : project.assignedStaffName || "Unassigned Staff"
-      : currentUser.role === "admin"
-      ? `${project.clientName} ↔ ${project.assignedStaffName || "Unassigned Staff"}`
-      : currentUser.role === "client"
-      ? project.assignedStaffName || "TraceSync Engineering Desk"
-      : project.clientName;
-
-  const peerSub =
-    activeChannel === "group"
-      ? `Admin, Client & Staff • ${project.stage}`
-      : activeChannel === "client_admin"
-      ? `Private Client ↔ Admin • ${project.stage}`
-      : activeChannel === "staff_admin"
-      ? `Private Staff ↔ Admin • ${project.stage}`
-      : currentUser.role === "admin"
-      ? `Private Staff ↔ Client (Read-only) • ${project.stage}`
-      : `Private Staff ↔ Client • ${project.stage}`;
+  const peerName = `${project.title} — Group Chat`;
+  const peerSub = `Client, Admin & Staff • ${project.stage}`;
 
   const canCall =
     Boolean(onStartCall) &&
@@ -187,7 +135,7 @@ export function ProjectChat({
         project,
         sender: currentUser,
         text: trimmed,
-        channel: activeChannel,
+        channel: "group",
         imageFile: photoFile,
         replyTo,
       });
@@ -204,16 +152,14 @@ export function ProjectChat({
   const handleExportTranscript = () => {
     const lines = [
       `TraceSync PCB Chat Transcript — ${project.title} (${project.id})`,
-      `Client: ${project.clientName} | Assigned Staff: ${
-        project.assignedStaffName || "Unassigned"
+      `Client: ${project.clientName} | Assigned Staff: ${project.assignedStaffName || "Unassigned"
       }`,
       `Exported: ${new Date().toLocaleString()}`,
       "------------------------------------------------------------",
       ...messages.map((m) => {
         const photoTag = m.imageUrl ? " [Photo attached]" : "";
-        return `[${new Date(m.createdAt).toLocaleString()}] ${m.senderName} (${
-          m.senderRole
-        }): ${m.text}${photoTag}`;
+        return `[${new Date(m.createdAt).toLocaleString()}] ${m.senderName} (${m.senderRole
+          }): ${m.text}${photoTag}`;
       }),
     ];
     const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
@@ -227,20 +173,20 @@ export function ProjectChat({
 
   return (
     <>
-      <div className="flex h-[520px] flex-col overflow-hidden rounded-2xl border border-[var(--border-col)] shadow-sm">
-        {/* WhatsApp-style top contact bar */}
-        <div className="flex items-center justify-between gap-3 border-b border-[var(--border-col)] bg-[#f0f2f5] px-4 py-2.5 text-slate-900 dark:bg-[#202c33] dark:text-slate-100">
+      <div className="flex h-[520px] flex-col overflow-hidden rounded-2xl border border-[var(--border-col)] bg-white shadow-sm">
+        {/* Top group header */}
+        <div className="flex items-center justify-between gap-3 border-b border-[var(--border-col)] bg-slate-50 px-4 py-3 text-slate-900">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-sm font-bold text-white">
+            <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-900 text-sm font-bold text-white">
               {peerName.slice(0, 1).toUpperCase()}
               <span
                 aria-hidden="true"
-                className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[#f0f2f5] bg-emerald-400 dark:border-[#202c33]"
+                className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-slate-50 bg-emerald-500"
               />
             </div>
             <div className="min-w-0">
-              <p className="truncate text-sm font-semibold leading-tight">{peerName}</p>
-              <p className="truncate text-[11px] text-slate-600 dark:text-slate-300">
+              <p className="truncate text-sm font-bold leading-tight">{peerName}</p>
+              <p className="truncate text-[11px] font-medium text-slate-500">
                 {peerSub} • {messages.length} saved
               </p>
             </div>
@@ -255,7 +201,7 @@ export function ProjectChat({
                   onClick={() => onStartCall("video")}
                   title={canCall ? "Start Video & Screen-Share Call" : "Assign staff first"}
                   aria-label="Start Video Call"
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-full text-slate-700 transition hover:bg-black/10 disabled:opacity-40 dark:text-slate-200 dark:hover:bg-white/10"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-full text-slate-700 transition hover:bg-slate-200/70 disabled:opacity-40"
                 >
                   <Video className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -265,7 +211,7 @@ export function ProjectChat({
                   onClick={() => onStartCall("audio")}
                   title={canCall ? "Start Voice Call" : "Assign staff first"}
                   aria-label="Start Voice Call"
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-full text-slate-700 transition hover:bg-black/10 disabled:opacity-40 dark:text-slate-200 dark:hover:bg-white/10"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-full text-slate-700 transition hover:bg-slate-200/70 disabled:opacity-40"
                 >
                   <Phone className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -277,7 +223,7 @@ export function ProjectChat({
                 onClick={handleExportTranscript}
                 title="Download saved chat transcript (.txt)"
                 aria-label="Download saved chat transcript"
-                className="inline-flex h-10 w-10 items-center justify-center rounded-full text-slate-700 transition hover:bg-black/10 dark:text-slate-200 dark:hover:bg-white/10"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-full text-slate-700 transition hover:bg-slate-200/70"
               >
                 <Download className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -285,31 +231,10 @@ export function ProjectChat({
           </div>
         </div>
 
-        {/* Channel switcher */}
-        <div className="flex flex-wrap gap-1.5 border-b border-[var(--border-col)] bg-[#f8f9fa] px-3 py-2 dark:bg-[#182229]">
-          {channelTabs.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => {
-                setActiveChannel(tab.id);
-                setReplyTo(null);
-              }}
-              className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
-                activeChannel === tab.id
-                  ? "bg-emerald-600 text-white shadow-xs"
-                  : "bg-white/80 text-slate-700 hover:bg-white dark:bg-[#202c33] dark:text-slate-300"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-
-        {/* WhatsApp-style scrollable chat canvas */}
+        {/* Scrollable group chat canvas */}
         <div
           ref={listRef}
-          className="aron-scroll flex-1 space-y-1.5 overflow-y-auto bg-[#efeae2] px-3 py-3 dark:bg-[#0b141a]"
+          className="aron-scroll flex-1 space-y-1.5 overflow-y-auto bg-[#F4F6F9] px-3 py-3"
           style={{
             backgroundImage:
               "radial-gradient(circle at 1px 1px, rgba(148,163,184,0.16) 1px, transparent 0)",
@@ -343,9 +268,8 @@ export function ProjectChat({
                   ) : null}
 
                   <div
-                    className={`group flex items-end gap-1.5 ${
-                      mine ? "justify-end" : "justify-start"
-                    }`}
+                    className={`group flex items-end gap-1.5 ${mine ? "justify-end" : "justify-start"
+                      }`}
                   >
                     {mine ? (
                       <button
@@ -365,11 +289,10 @@ export function ProjectChat({
                     ) : null}
 
                     <div
-                      className={`relative max-w-[82%] px-3 py-2 text-sm shadow-xs sm:max-w-[72%] ${
-                        mine
-                          ? "rounded-2xl rounded-tr-xs bg-[#d9fdd3] text-slate-900 dark:bg-[#005c4b] dark:text-slate-50"
-                          : "rounded-2xl rounded-tl-xs bg-white text-slate-900 dark:bg-[#202c33] dark:text-slate-100"
-                      }`}
+                      className={`relative max-w-[82%] px-3 py-2 text-sm shadow-xs sm:max-w-[72%] ${mine
+                        ? "rounded-2xl rounded-tr-xs bg-[#d9fdd3] text-slate-900 dark:bg-[#005c4b] dark:text-slate-50"
+                        : "rounded-2xl rounded-tl-xs bg-white text-slate-900 dark:bg-[#202c33] dark:text-slate-100"
+                        }`}
                     >
                       {showSenderHeader ? (
                         <p className="mb-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
@@ -493,21 +416,16 @@ export function ProjectChat({
         {sendError ? (
           <p
             role="alert"
-            className="bg-[#f0f2f5] px-4 py-1 text-xs text-red-500 dark:bg-[#202c33]"
+            className="bg-slate-50 px-4 py-1 text-xs text-red-600"
           >
             {sendError}
           </p>
         ) : null}
 
-        {/* WhatsApp-style pill composer */}
-        {isReadOnlyOversight ? (
-          <div className="border-t border-[var(--border-col)] bg-[#f0f2f5] px-4 py-3 text-center text-xs font-medium text-slate-600 dark:bg-[#202c33] dark:text-slate-300">
-            Admin Oversight — Private Staff ↔ Client chat is read-only here. Use Group, Client, or Staff tabs to message.
-          </div>
-        ) : (
+        {/* Tactile pill composer */}
         <form
           onSubmit={handleSubmit}
-          className="flex items-center gap-2 border-t border-[var(--border-col)] bg-[#f0f2f5] px-3 py-2.5 dark:bg-[#202c33]"
+          className="flex items-center gap-2 border-t border-[var(--border-col)] bg-slate-50 px-3 py-2.5"
         >
           <input
             ref={fileInputRef}
@@ -522,13 +440,13 @@ export function ProjectChat({
             onClick={() => fileInputRef.current?.click()}
             title="Attach PCB photo or screenshot"
             aria-label="Attach photo"
-            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-600 transition hover:bg-black/10 dark:text-slate-300 dark:hover:bg-white/10"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-600 transition hover:bg-slate-200/70"
           >
             <ImagePlus className="h-5 w-5" aria-hidden="true" />
           </button>
           <EmojiPickerButton
             onSelect={(emoji) => setText((prev) => `${prev}${emoji}`)}
-            buttonClassName="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-600 transition hover:bg-black/10 dark:text-slate-300 dark:hover:bg-white/10"
+            buttonClassName="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-600 transition hover:bg-slate-200/70"
           />
 
           <label htmlFor={inputId} className="visually-hidden">
@@ -546,19 +464,18 @@ export function ProjectChat({
               }
             }}
             enterKeyHint="send"
-            placeholder="Type a message..."
-            className="min-h-[44px] flex-1 rounded-full border border-transparent bg-white px-4 text-sm text-slate-900 placeholder:text-slate-500 focus-visible:outline-2 focus-visible:outline-[var(--brand)] dark:bg-[#2a3942] dark:text-slate-100 dark:placeholder:text-slate-400"
+            placeholder="Message Client, Admin & Staff..."
+            className="min-h-[44px] flex-1 rounded-full border border-slate-200 bg-white px-4 text-sm text-slate-900 placeholder:text-slate-400 focus-visible:outline-2 focus-visible:outline-[var(--brand)]"
           />
           <button
             type="submit"
             disabled={sending || (!text.trim() && !photoFile)}
             aria-label="Send message"
-            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#00a884] text-white shadow-sm transition hover:bg-[#008f6f] disabled:opacity-45"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-slate-900 text-white shadow-sm transition hover:bg-emerald-600 disabled:opacity-45"
           >
             <Send className="h-4 w-4" aria-hidden="true" />
           </button>
         </form>
-        )}
       </div>
 
       <ModalDialog

@@ -97,6 +97,7 @@ export interface PcbProject {
   quoteNote?: string;
   dfmChecklist?: DfmChecklistItem[];
   shippingInfo?: ShippingInfo;
+  showDfmAndShipping?: boolean;
   createdAt: number;
   updatedAt: number;
 }

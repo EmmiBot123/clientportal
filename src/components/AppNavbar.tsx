@@ -21,6 +21,7 @@ import { useAuth } from "@/context/AuthContext";
 import { FirstLoginPasswordModal } from "@/components/FirstLoginPasswordModal";
 import { APK_DOWNLOAD_URL } from "@/lib/app-links";
 import { getDashboardRoute } from "@/lib/role-routing";
+import { registerWebPushToken, showSystemNotification } from "@/lib/web-push";
 import {
   markAllNotificationsRead,
   markNotificationRead,
@@ -42,6 +43,11 @@ export function AppNavbar() {
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [toastNotif, setToastNotif] = useState<AppNotification | null>(null);
   const [isWide, setIsWide] = useState(true);
+  const [pushPerm, setPushPerm] = useState<string>(() =>
+    typeof window !== "undefined" && "Notification" in window
+      ? window.Notification.permission
+      : "default"
+  );
 
   const headerRef = useRef<HTMLElement | null>(null);
   const innerRef = useRef<HTMLDivElement | null>(null);
@@ -50,6 +56,16 @@ export function AppNavbar() {
   const initializedNotifsRef = useRef(false);
   const menuId = useId();
   const notifPopoverId = useId();
+
+  useEffect(() => {
+    if (user && !isDemoMode) {
+      void registerWebPushToken(user.uid, false).then((ok) => {
+        if (ok && typeof window !== "undefined" && "Notification" in window) {
+          setPushPerm(window.Notification.permission);
+        }
+      });
+    }
+  }, [user, isDemoMode]);
 
   useEffect(() => {
     initializedNotifsRef.current = false;
@@ -71,13 +87,11 @@ export function AppNavbar() {
 
       if (fresh) {
         setToastNotif(fresh);
-        if (
-          typeof window !== "undefined" &&
-          "Notification" in window &&
-          window.Notification.permission === "granted"
-        ) {
-          new window.Notification(fresh.title, { body: fresh.body });
-        }
+        void showSystemNotification(
+          fresh.title,
+          fresh.body,
+          fresh.type === "incoming_call"
+        );
       }
     });
   }, [user]);
@@ -153,11 +167,35 @@ export function AppNavbar() {
     >
       <div ref={innerRef} className="header-inner">
         <Link
-          href="/"
-          className="inline-flex items-center gap-2 text-sm font-semibold tracking-tight"
+          href={user && !isDemoMode ? getDashboardRoute(user.role) : "/"}
+          className="inline-flex items-center gap-2.5 text-sm font-extrabold tracking-tight text-slate-900"
         >
-          <span className="flex h-7 w-7 items-center justify-center rounded-md bg-[var(--fg)] text-[var(--bg)]">
-            <CircuitBoard className="h-4 w-4" aria-hidden="true" />
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-900 shadow-sm">
+            <svg
+              viewBox="0 0 32 32"
+              className="h-5 w-5"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path
+                d="M7 9.5H18L23 14.5V22.5"
+                stroke="#ffffff"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M9 22.5V16.5H15L18 19.5"
+                stroke="#10B981"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <circle cx="7" cy="9.5" r="2.2" fill="#ffffff" />
+              <circle cx="23" cy="22.5" r="2.2" fill="#ffffff" />
+              <circle cx="9" cy="22.5" r="2.4" fill="#10B981" />
+              <circle cx="18" cy="19.5" r="2.4" fill="#10B981" />
+            </svg>
           </span>
           <span>TraceSync</span>
         </Link>
@@ -254,16 +292,33 @@ export function AppNavbar() {
                   <span className="text-sm font-semibold">
                     Notifications ({user.role})
                   </span>
-                  {unreadCount > 0 ? (
-                    <button
-                      type="button"
-                      onClick={() => void markAllNotificationsRead(notifications)}
-                      className="inline-flex items-center gap-1 text-xs font-medium text-emerald-500 hover:underline"
-                    >
-                      <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                      Mark all read
-                    </button>
-                  ) : null}
+                  <div className="flex items-center gap-2">
+                    {!isDemoMode && pushPerm !== "granted" ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void registerWebPushToken(user.uid, true).then(() => {
+                            if (typeof window !== "undefined" && "Notification" in window) {
+                              setPushPerm(window.Notification.permission);
+                            }
+                          });
+                        }}
+                        className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700"
+                      >
+                        Enable Alerts
+                      </button>
+                    ) : null}
+                    {unreadCount > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => void markAllNotificationsRead(notifications)}
+                        className="inline-flex items-center gap-1 text-xs font-medium text-emerald-500 hover:underline"
+                      >
+                        <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                        Mark all read
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
                 <ul className="aron-scroll mt-2 max-h-80 space-y-2 overflow-y-auto">
                   {notifications.length === 0 ? (

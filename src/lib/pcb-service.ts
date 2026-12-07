@@ -1985,6 +1985,30 @@ export async function updateQuoteStatus(input: {
   });
 }
 
+export async function toggleDfmAndShipping(input: {
+  projectId: string;
+  show: boolean;
+}): Promise<void> {
+  const now = Date.now();
+  const fb = getFirebaseServices();
+  if (!fb) {
+    writeDemoDb((db) => ({
+      ...db,
+      projects: db.projects.map((p) =>
+        p.id === input.projectId
+          ? { ...p, showDfmAndShipping: input.show, updatedAt: now }
+          : p
+      ),
+    }));
+    return;
+  }
+
+  await updateDoc(doc(fb.db, "projects", input.projectId), {
+    showDfmAndShipping: input.show,
+    updatedAt: now,
+  });
+}
+
 export async function updateDfmChecklist(input: {
   projectId: string;
   checklist: DfmChecklistItem[];

@@ -396,6 +396,31 @@ class PcbService {
     });
   }
 
+  Future<void> toggleDfmAndShipping({
+    required String projectId,
+    required bool show,
+  }) async {
+    await _db.collection('projects').doc(projectId).update({
+      'showDfmAndShipping': show,
+      'updatedAt': DateTime.now().millisecondsSinceEpoch,
+    });
+  }
+
+  Future<void> updateProjectSpecs({
+    required String projectId,
+    required PcbSpecs specs,
+    List<Map<String, String>>? customFields,
+  }) async {
+    final payload = <String, dynamic>{
+      'pcbSpecs': specs.toMap(),
+      'updatedAt': DateTime.now().millisecondsSinceEpoch,
+    };
+    if (customFields != null) {
+      payload['customFields'] = customFields;
+    }
+    await _db.collection('projects').doc(projectId).update(payload);
+  }
+
   Future<void> updateDfmChecklist({
     required String projectId,
     required List<DfmChecklistItem> checklist,

@@ -51,5 +51,9 @@
 	<string>TraceSync uses your microphone for live voice and video calls with your engineering team.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>TraceSync accesses your photo library to upload PCB renders and chat images.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
 </dict>
 </plist>

@@ -26,6 +26,7 @@ import { GroupCallModal, type OutgoingGroupCallRequest } from "@/components/Grou
 import { ImageGalleryModal } from "@/components/ImageGalleryModal";
 import { MeetingScheduler } from "@/components/MeetingScheduler";
 import { ModalDialog } from "@/components/ModalDialog";
+import { PcbWorkingOverlay } from "@/components/PcbWorkingOverlay";
 import { ProjectChat } from "@/components/ProjectChat";
 import { ProjectReportButton } from "@/components/ProjectReportButton";
 import { ShippingTrackerCard } from "@/components/ShippingTrackerCard";
@@ -42,6 +43,7 @@ import {
   subscribeProjectMeetings,
   subscribeProjectMessages,
   subscribeProjectsForUser,
+  toggleDfmAndShipping,
   updateProjectStage,
   updateProjectStagesList,
   uploadProjectAttachment,
@@ -155,7 +157,7 @@ export default function StaffWorkspacePage() {
   useEffect(() => {
     const projectId = selectedProject?.id || null;
     const unsubImg = subscribeProjectImages(projectId, setImages);
-    const unsubMsg = subscribeProjectMessages(projectId, setMessages, "staff_client");
+    const unsubMsg = subscribeProjectMessages(projectId, setMessages, "group");
     const unsubMeet = subscribeProjectMeetings(projectId, setMeetings);
     const unsubCalls = subscribeProjectCalls(projectId, user, setCalls);
     const unsubGroupCalls = subscribeProjectGroupCalls(projectId, user, setGroupCalls);
@@ -286,27 +288,33 @@ export default function StaffWorkspacePage() {
 
   return (
     <div className="flex min-h-dvh flex-col">
+      <PcbWorkingOverlay />
       <AppNavbar />
       <DemoBanner />
 
       <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-5 py-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="text-xl font-semibold sm:text-2xl">Staff Workspace</h1>
+          <div>
+            <span className="cred-kicker">Engineering Desk</span>
+            <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
+              Staff Workspace
+            </h1>
+          </div>
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setShowStandup(true)}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 text-sm font-semibold text-emerald-500 hover:bg-emerald-500/20"
+              className="cred-btn-secondary"
             >
-              <MessageSquare className="h-4 w-4" aria-hidden="true" />
+              <MessageSquare className="h-4 w-4 text-emerald-600" aria-hidden="true" />
               Team Standup
             </button>
             <button
               type="button"
               onClick={() => setShowTeamCall(true)}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--border-col)] bg-[var(--card)] px-4 text-sm font-semibold hover:border-emerald-500"
+              className="cred-btn-secondary"
             >
-              <Users className="h-4 w-4 text-emerald-500" aria-hidden="true" />
+              <Users className="h-4 w-4 text-emerald-600" aria-hidden="true" />
               Call Admin / Group Call
             </button>
           </div>
@@ -333,25 +341,27 @@ export default function StaffWorkspacePage() {
         ) : null}
 
         <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-4">
-            <span className="text-xs font-medium text-[var(--fg-muted)]">Assigned Projects</span>
-            <p className="mt-1 text-2xl font-semibold">{projects.length}</p>
+          <div className="cred-card p-4">
+            <span className="cred-kicker">Assigned Projects</span>
+            <p className="mt-1 text-2xl font-extrabold tabular-nums tracking-tight">
+              {projects.length}
+            </p>
           </div>
-          <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-4">
-            <span className="text-xs font-medium text-[var(--fg-muted)]">In Progress</span>
-            <p className="mt-1 text-2xl font-semibold">
+          <div className="cred-card p-4">
+            <span className="cred-kicker">In Progress</span>
+            <p className="mt-1 text-2xl font-extrabold tabular-nums tracking-tight">
               {projects.filter((p) => p.stage !== "Completed").length}
             </p>
           </div>
-          <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-4">
-            <span className="text-xs font-medium text-[var(--fg-muted)]">Completed</span>
-            <p className="mt-1 text-2xl font-semibold">
+          <div className="cred-card p-4">
+            <span className="cred-kicker">Completed</span>
+            <p className="mt-1 text-2xl font-extrabold tabular-nums tracking-tight">
               {projects.filter((p) => p.stage === "Completed").length}
             </p>
           </div>
-          <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-4">
-            <span className="text-xs font-medium text-[var(--fg-muted)]">Unread Updates</span>
-            <p className="mt-1 text-2xl font-semibold">
+          <div className="cred-card p-4">
+            <span className="cred-kicker">Unread Updates</span>
+            <p className="mt-1 text-2xl font-extrabold tabular-nums tracking-tight">
               {notifications.filter((n) => !n.read).length}
             </p>
           </div>
@@ -398,9 +408,9 @@ export default function StaffWorkspacePage() {
                           setNextStage(p.stage);
                           setImageStage(p.stage);
                         }}
-                        className={`w-full rounded-lg border p-4 text-start transition ${active
-                          ? "border-emerald-500 bg-emerald-500/10 ring-1 ring-emerald-500/30"
-                          : "border-[var(--border-col)] bg-[var(--card)] hover:border-[var(--brand)]"
+                        className={`cred-card cred-project-tile w-full p-4 text-start transition ${active
+                          ? "!border-slate-900 ring-2 ring-slate-900/10"
+                          : "hover:!border-slate-400"
                           }`}
                       >
                         <div className="flex items-start justify-between gap-2">
@@ -431,8 +441,8 @@ export default function StaffWorkspacePage() {
 
           <section className="space-y-6 lg:col-span-8">
             {selectedProject ? (
-              <>
-                <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-5">
+              <div key={selectedProject.id} className="cred-detail-enter space-y-6">
+                <div className="cred-card p-6">
                   <div className="flex flex-wrap items-start justify-between gap-4">
                     <div>
                       <span className="rounded-md bg-emerald-500/15 px-2.5 py-0.5 text-xs font-semibold text-emerald-500">
@@ -462,9 +472,9 @@ export default function StaffWorkspacePage() {
                             callType: "audio",
                           })
                         }
-                        className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--border-col)] bg-[var(--card-muted)] px-4 text-sm font-semibold hover:border-emerald-500"
+                        className="cred-btn-secondary"
                       >
-                        <Phone className="h-4 w-4 text-emerald-500" aria-hidden="true" />
+                        <Phone className="h-4 w-4 text-emerald-600" aria-hidden="true" />
                         Voice Call Client
                       </button>
                       <button
@@ -477,7 +487,7 @@ export default function StaffWorkspacePage() {
                             callType: "video",
                           })
                         }
-                        className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-700"
+                        className="cred-btn-primary"
                       >
                         <Video className="h-4 w-4" aria-hidden="true" />
                         Video / Screen Share
@@ -485,44 +495,73 @@ export default function StaffWorkspacePage() {
                       <button
                         type="button"
                         onClick={() => setShowTeamCall(true)}
-                        className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--border-col)] bg-[var(--card-muted)] px-4 text-sm font-semibold hover:border-emerald-500"
+                        className="cred-btn-secondary"
                       >
-                        <Users className="h-4 w-4 text-emerald-500" aria-hidden="true" />
+                        <Users className="h-4 w-4 text-emerald-600" aria-hidden="true" />
                         Group / Team Call
                       </button>
                       <ProjectReportButton project={selectedProject} images={images} />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = !selectedProject.showDfmAndShipping;
+                          void toggleDfmAndShipping({
+                            projectId: selectedProject.id,
+                            show: next,
+                          });
+                          if (!next && activeTab === "dfm") {
+                            setActiveTab("stage");
+                          }
+                        }}
+                        className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-3.5 text-xs font-bold transition ${
+                          selectedProject.showDfmAndShipping
+                            ? "border-emerald-600 bg-emerald-50 text-emerald-700"
+                            : "border-[var(--border-col)] bg-white text-slate-600 hover:border-slate-400"
+                        }`}
+                      >
+                        {selectedProject.showDfmAndShipping
+                          ? "DFM & Shipping: Shown"
+                          : "+ Show DFM & Shipping"}
+                      </button>
                     </div>
                   </div>
                 </div>
 
                 <nav
                   aria-label="Workspace sections"
-                  className="flex flex-wrap items-center gap-1 border-b border-[var(--border-col)]"
+                  className="cred-tab-bar"
                 >
                   {(
                     [
-                      { id: "stage", label: "Stage & Upload" },
-                      { id: "dfm", label: "DFM & Shipping" },
-                      { id: "photos", label: `Photos (${images.length})` },
+                      { id: "stage", label: "Stages" },
                       { id: "chat", label: `Chat (${messages.length})` },
-                      { id: "calls", label: `Calls & Meetings (${calls.length + groupCalls.length + meetings.length})` },
+                      { id: "calls", label: `Calls (${calls.length + groupCalls.length + meetings.length})` },
+                      { id: "photos", label: `Photos (${images.length})` },
+                      ...(selectedProject.showDfmAndShipping
+                        ? [{ id: "dfm", label: "DFM & Shipping" } as const]
+                        : []),
                     ] as const
-                  ).map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => setActiveTab(t.id)}
-                      className={`border-b-2 px-4 py-2 text-sm font-medium transition ${activeTab === t.id
-                        ? "border-emerald-500 text-[var(--fg)]"
-                        : "border-transparent text-[var(--fg-muted)] hover:text-[var(--fg)]"
+                  ).map((t) => {
+                    const effectiveTab =
+                      activeTab === "dfm" && !selectedProject.showDfmAndShipping
+                        ? "stage"
+                        : activeTab;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setActiveTab(t.id)}
+                        className={`cred-tab-pill ${
+                          effectiveTab === t.id ? "is-active" : ""
                         }`}
-                    >
-                      {t.label}
-                    </button>
-                  ))}
+                      >
+                        {t.label}
+                      </button>
+                    );
+                  })}
                 </nav>
 
-                {activeTab === "stage" ? (
+                {(activeTab === "stage" || (activeTab === "dfm" && !selectedProject.showDfmAndShipping)) ? (
                   <div className="space-y-6">
                     <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                       <form
@@ -578,7 +617,7 @@ export default function StaffWorkspacePage() {
                         <button
                           type="submit"
                           disabled={updatingStage}
-                          className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                          className="cred-btn-primary w-full"
                         >
                           <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                           {updatingStage ? "Saving Stage..." : "Publish Stage Update"}
@@ -587,7 +626,7 @@ export default function StaffWorkspacePage() {
 
                       <form
                         onSubmit={handleImageUpload}
-                        className="space-y-4 rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-5"
+                        className="cred-card space-y-4 p-6"
                       >
                         <h3 className="flex items-center gap-2 text-base font-bold">
                           <ImagePlus className="h-4 w-4 text-emerald-500" aria-hidden="true" />
@@ -644,7 +683,7 @@ export default function StaffWorkspacePage() {
                         <button
                           type="submit"
                           disabled={uploadingImg || !imageFile}
-                          className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-amber-600 px-4 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
+                          className="cred-btn-primary w-full"
                         >
                           <Upload className="h-4 w-4" aria-hidden="true" />
                           {uploadingImg ? "Uploading..." : "Upload Image to Client & Admin"}
@@ -679,7 +718,7 @@ export default function StaffWorkspacePage() {
                           setUploadingGerber(false);
                         }
                       }}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-4"
+                      className="cred-card flex flex-wrap items-center justify-between gap-3 p-5"
                     >
                       <div className="space-y-1">
                         <h3 className="text-sm font-bold">Upload Gerber ZIP / BOM / Schematic</h3>
@@ -697,7 +736,7 @@ export default function StaffWorkspacePage() {
                         <button
                           type="submit"
                           disabled={uploadingGerber || !gerberFile}
-                          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                          className="cred-btn-primary !min-h-[40px] !px-4 !text-xs"
                         >
                           <Upload className="h-3.5 w-3.5" aria-hidden="true" />
                           {uploadingGerber ? "Uploading..." : "Upload File"}
@@ -705,7 +744,7 @@ export default function StaffWorkspacePage() {
                       </div>
                     </form>
 
-                    <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-5">
+                    <div className="cred-card p-6">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <h3 className="text-base font-semibold">Design Project Stages</h3>
                         <span className="text-xs text-[var(--fg-muted)]">
@@ -788,7 +827,7 @@ export default function StaffWorkspacePage() {
                       </form>
                     </div>
 
-                    <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-5">
+                    <div className="cred-card p-6">
                       <h3 className="mb-4 text-base font-bold">Stage History</h3>
                       <StageTimeline
                         currentStage={selectedProject.stage}
@@ -799,7 +838,7 @@ export default function StaffWorkspacePage() {
                   </div>
                 ) : null}
 
-                {activeTab === "dfm" ? (
+                {activeTab === "dfm" && selectedProject.showDfmAndShipping ? (
                   <div className="space-y-5">
                     <DfmChecklistCard
                       project={selectedProject}
@@ -815,7 +854,7 @@ export default function StaffWorkspacePage() {
                 ) : null}
 
                 {activeTab === "photos" ? (
-                  <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-5">
+                  <div className="cred-card p-6">
                     <h3 className="mb-4 text-base font-bold">
                       Submitted Work Images ({images.length})
                     </h3>
@@ -824,10 +863,10 @@ export default function StaffWorkspacePage() {
                 ) : null}
 
                 {activeTab === "chat" ? (
-                  <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-5">
+                  <div className="cred-card p-6">
                     <h3 className="mb-3 flex items-center gap-2 text-base font-bold">
-                      <MessageSquare className="h-4 w-4 text-emerald-500" aria-hidden="true" />
-                      Client Communication
+                      <MessageSquare className="h-4 w-4 text-emerald-600" aria-hidden="true" />
+                      Group Chat (Client, Admin &amp; Staff)
                     </h3>
                     <ProjectChat
                       project={selectedProject}
@@ -846,14 +885,14 @@ export default function StaffWorkspacePage() {
 
                 {activeTab === "calls" ? (
                   <div className="space-y-6">
-                    <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-5">
+                    <div className="cred-card p-6">
                       <h3 className="mb-3 text-base font-bold">
                         Call History ({calls.length + groupCalls.length})
                       </h3>
                       <CallHistoryList calls={calls} groupCalls={groupCalls} />
                     </div>
 
-                    <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-5">
+                    <div className="cred-card p-6">
                       <h3 className="mb-3 text-base font-bold">
                         Scheduled Calls &amp; Reviews ({meetings.length})
                       </h3>
@@ -873,7 +912,7 @@ export default function StaffWorkspacePage() {
                     </div>
                   </div>
                 ) : null}
-              </>
+              </div>
             ) : null}
           </section>
         </div>

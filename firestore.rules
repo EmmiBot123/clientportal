@@ -408,13 +408,13 @@ service cloud.firestore {
           'layers', 'dimensionsMm', 'thicknessMm',
           'surfaceFinish', 'solderMask', 'quantity', 'urgency'
         ]) &&
-        isBoundedString(specs.layers, 1, 40) &&
-        isBoundedString(specs.dimensionsMm, 1, 60) &&
-        isBoundedString(specs.thicknessMm, 1, 40) &&
-        isBoundedString(specs.surfaceFinish, 1, 60) &&
-        isBoundedString(specs.solderMask, 1, 40) &&
-        specs.quantity is int && specs.quantity >= 1 && specs.quantity <= 1000000 &&
-        specs.urgency in ['Standard', 'Express'];
+        isBoundedString(specs.layers, 0, 40) &&
+        isBoundedString(specs.dimensionsMm, 0, 60) &&
+        isBoundedString(specs.thicknessMm, 0, 40) &&
+        isBoundedString(specs.surfaceFinish, 0, 60) &&
+        isBoundedString(specs.solderMask, 0, 40) &&
+        specs.quantity is int && specs.quantity >= 0 && specs.quantity <= 1000000 &&
+        specs.urgency in ['', 'Standard', 'Express'];
     }
 
     function isValidSdpMap(sdpMap, expectedType) {
@@ -491,7 +491,7 @@ service cloud.firestore {
           'assignedStaffId', 'assignedStaffName', 'stageHistory',
           'quotedAmount', 'currency', 'estimatedDays',
           'quoteStatus', 'quoteNote', 'dfmChecklist', 'shippingInfo',
-          'customFields', 'createdAt', 'updatedAt'
+          'showDfmAndShipping', 'customFields', 'createdAt', 'updatedAt'
         ]) &&
         isBoundedString(data.title, 1, 150) &&
         isBoundedString(data.description, 1, 5000) &&
@@ -519,6 +519,8 @@ service cloud.firestore {
           (data.dfmChecklist is list && data.dfmChecklist.size() <= 20)) &&
         (!('shippingInfo' in data) || data.shippingInfo == null ||
           (data.shippingInfo is map && data.shippingInfo.keys().size() <= 10)) &&
+        (!('showDfmAndShipping' in data) || data.showDfmAndShipping == null ||
+          data.showDfmAndShipping is bool) &&
         (!('customFields' in data) || data.customFields == null ||
           (data.customFields is list && data.customFields.size() <= 20 &&
             (data.customFields.size() == 0 ||
@@ -876,7 +878,8 @@ service cloud.firestore {
                 'assignedStaffId', 'assignedStaffName', 'stage', 'customStages',
                 'stageHistory', 'updatedAt', 'quotedAmount', 'currency',
                 'estimatedDays', 'quoteStatus', 'quoteNote', 'dfmChecklist',
-                'shippingInfo', 'attachments', 'customFields'
+                'shippingInfo', 'showDfmAndShipping', 'pcbSpecs', 'attachments',
+                'customFields'
               ])
           ) ||
           (
@@ -886,7 +889,8 @@ service cloud.firestore {
             request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly([
                 'stage', 'customStages', 'stageHistory', 'dfmChecklist',
-                'shippingInfo', 'attachments', 'updatedAt'
+                'shippingInfo', 'showDfmAndShipping', 'pcbSpecs', 'customFields',
+                'attachments', 'updatedAt'
               ])
           ) ||
           (

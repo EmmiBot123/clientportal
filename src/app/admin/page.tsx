@@ -32,6 +32,7 @@ import { GroupCallModal, type OutgoingGroupCallRequest } from "@/components/Grou
 import { ImageGalleryModal } from "@/components/ImageGalleryModal";
 import { MeetingScheduler } from "@/components/MeetingScheduler";
 import { ModalDialog } from "@/components/ModalDialog";
+import { PcbWorkingOverlay } from "@/components/PcbWorkingOverlay";
 import { ProjectChat } from "@/components/ProjectChat";
 import { ProjectReportButton } from "@/components/ProjectReportButton";
 import { ShippingTrackerCard } from "@/components/ShippingTrackerCard";
@@ -56,6 +57,7 @@ import {
   subscribeProjectMessages,
   subscribeProjectsForUser,
   subscribeStaffUsers,
+  toggleDfmAndShipping,
   updateProjectQuote,
   updateUserRole,
   uploadProjectAttachment,
@@ -319,6 +321,7 @@ export default function AdminDashboardPage() {
 
   return (
     <div className="flex min-h-dvh flex-col">
+      <PcbWorkingOverlay />
       <AppNavbar />
       <DemoBanner />
 
@@ -1236,37 +1239,59 @@ export default function AdminDashboardPage() {
       >
         {inspectProject ? (
           <div className="space-y-6">
-            <div className="flex flex-wrap gap-1.5 rounded-xl border border-[var(--border-col)] bg-[var(--card-muted)]/40 p-1.5">
-              {(
-                [
-                  { id: "all", label: "All Details" },
-                  { id: "chat", label: `Client ↔ Staff Chat (${inspectMessages.length})` },
-                  { id: "details", label: "Specs & Quote" },
-                  { id: "stages", label: "Stages & DFM" },
-                  {
-                    id: "media",
-                    label: `Photos & Calls (${inspectImages.length + inspectCalls.length + inspectGroupCalls.length})`,
-                  },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setInspectTab(tab.id)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${inspectTab === tab.id
-                      ? "bg-emerald-600 text-white shadow-xs"
-                      : "text-[var(--fg-muted)] hover:bg-[var(--card)] hover:text-[var(--fg)]"
-                    }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="cred-tab-bar flex-1">
+                {(
+                  [
+                    { id: "all", label: "All Details" },
+                    { id: "stages", label: "Stages" },
+                    { id: "chat", label: `Chat (${inspectMessages.length})` },
+                    {
+                      id: "media",
+                      label: `Calls & Photos (${inspectCalls.length + inspectGroupCalls.length + inspectImages.length})`,
+                    },
+                    { id: "details", label: "Specs & Quote" },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setInspectTab(tab.id)}
+                    className={`cred-tab-pill ${inspectTab === tab.id ? "is-active" : ""}`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={async () => {
+                  const next = !inspectProject.showDfmAndShipping;
+                  await toggleDfmAndShipping({
+                    projectId: inspectProject.id,
+                    show: next,
+                  });
+                  setInspectProject({
+                    ...inspectProject,
+                    showDfmAndShipping: next,
+                  });
+                }}
+                className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition ${
+                  inspectProject.showDfmAndShipping
+                    ? "border-emerald-600 bg-emerald-50 text-emerald-700"
+                    : "border-[var(--border-col)] bg-white text-slate-600 hover:border-slate-400"
+                }`}
+              >
+                {inspectProject.showDfmAndShipping
+                  ? "DFM & Shipping: Shown"
+                  : "+ Show DFM & Shipping"}
+              </button>
             </div>
 
             {inspectTab === "chat" ? (
               <div>
                 <h2 className="mb-3 text-base font-bold">
-                  Client ↔ Staff Chat ({inspectMessages.length})
+                  Group Chat — Client, Admin &amp; Staff ({inspectMessages.length})
                 </h2>
                 <ProjectChat
                   project={inspectProject}
@@ -1516,16 +1541,20 @@ export default function AdminDashboardPage() {
                   stages={inspectProject.customStages}
                   history={inspectProject.stageHistory}
                 />
-                <DfmChecklistCard
-                  project={inspectProject}
-                  currentUser={user}
-                  editable
-                />
-                <ShippingTrackerCard
-                  project={inspectProject}
-                  currentUser={user}
-                  editable
-                />
+                {inspectProject.showDfmAndShipping ? (
+                  <>
+                    <DfmChecklistCard
+                      project={inspectProject}
+                      currentUser={user}
+                      editable
+                    />
+                    <ShippingTrackerCard
+                      project={inspectProject}
+                      currentUser={user}
+                      editable
+                    />
+                  </>
+                ) : null}
               </>
             ) : null}
             {(inspectTab === "all" || inspectTab === "media") ? (
@@ -1557,7 +1586,7 @@ export default function AdminDashboardPage() {
             {inspectTab === "all" ? (
               <div>
                 <h2 className="mb-3 text-base font-bold">
-                  Client ↔ Staff Chat ({inspectMessages.length})
+                  Group Chat — Client, Admin &amp; Staff ({inspectMessages.length})
                 </h2>
                 <ProjectChat
                   project={inspectProject}
@@ -1648,12 +1677,16 @@ export default function AdminDashboardPage() {
                           ? `${p.currency || "INR"} ${p.quotedAmount.toLocaleString()} (${p.quoteStatus || "pending"})`
                           : "Pending"}
                       </span>
-                      <span>
-                        DFM: {dfm.length > 0 ? `${dfmPassed}/${dfm.length}` : "Default"}
-                      </span>
-                      <span>
-                        Shipping: {p.shippingInfo ? `${p.shippingInfo.courier} (${p.shippingInfo.status})` : "Not shipped"}
-                      </span>
+                      {p.showDfmAndShipping ? (
+                        <>
+                          <span>
+                            DFM: {dfm.length > 0 ? `${dfmPassed}/${dfm.length}` : "Default"}
+                          </span>
+                          <span>
+                            Shipping: {p.shippingInfo ? `${p.shippingInfo.courier} (${p.shippingInfo.status})` : "Not shipped"}
+                          </span>
+                        </>
+                      ) : null}
                     </div>
                   </div>
                 );

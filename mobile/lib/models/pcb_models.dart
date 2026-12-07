@@ -85,13 +85,13 @@ class PcbSpecs {
   factory PcbSpecs.fromMap(Map<String, dynamic>? map) {
     final m = map ?? const {};
     return PcbSpecs(
-      layers: (m['layers'] as String?) ?? '2 Layers',
-      dimensionsMm: (m['dimensionsMm'] as String?) ?? '100x100',
-      thicknessMm: (m['thicknessMm'] as String?) ?? '1.6 mm',
-      surfaceFinish: (m['surfaceFinish'] as String?) ?? 'ENIG (Gold)',
-      solderMask: (m['solderMask'] as String?) ?? 'Aron Emerald Green',
-      quantity: (m['quantity'] as num?)?.toInt() ?? 5,
-      urgency: (m['urgency'] as String?) ?? 'Standard',
+      layers: (m['layers'] as String?) ?? '',
+      dimensionsMm: (m['dimensionsMm'] as String?) ?? '',
+      thicknessMm: (m['thicknessMm'] as String?) ?? '',
+      surfaceFinish: (m['surfaceFinish'] as String?) ?? '',
+      solderMask: (m['solderMask'] as String?) ?? '',
+      quantity: (m['quantity'] as num?)?.toInt() ?? 0,
+      urgency: (m['urgency'] as String?) ?? '',
     );
   }
 
@@ -254,6 +254,7 @@ class PcbProject {
   final String clientEmail;
   final String? clientPhone;
   final PcbSpecs pcbSpecs;
+  final List<Map<String, String>> customFields;
   final String stage;
   final List<String> customStages;
   final String? assignedStaffId;
@@ -265,6 +266,7 @@ class PcbProject {
   final String? quoteStatus;
   final List<DfmChecklistItem> dfmChecklist;
   final ShippingInfo? shippingInfo;
+  final bool showDfmAndShipping;
   final int createdAt;
   final int updatedAt;
 
@@ -277,6 +279,7 @@ class PcbProject {
     required this.clientEmail,
     this.clientPhone,
     required this.pcbSpecs,
+    this.customFields = const [],
     required this.stage,
     this.customStages = const [],
     this.assignedStaffId,
@@ -288,6 +291,7 @@ class PcbProject {
     this.quoteStatus,
     this.dfmChecklist = const [],
     this.shippingInfo,
+    this.showDfmAndShipping = false,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -305,6 +309,16 @@ class PcbProject {
       clientEmail: (map['clientEmail'] as String?) ?? '',
       clientPhone: map['clientPhone'] as String?,
       pcbSpecs: PcbSpecs.fromMap(map['pcbSpecs'] as Map<String, dynamic>?),
+      customFields: ((map['customFields'] as List<dynamic>?) ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(
+            (e) => {
+              'label': (e['label'] as String?) ?? '',
+              'value': (e['value'] as String?) ?? '',
+            },
+          )
+          .where((e) => e['label']!.isNotEmpty)
+          .toList(),
       stage: (map['stage'] as String?) ?? 'Request Submitted',
       customStages:
           ((map['customStages'] as List<dynamic>?) ?? const []).cast<String>(),
@@ -323,6 +337,7 @@ class PcbProject {
           .map(DfmChecklistItem.fromMap)
           .toList(),
       shippingInfo: rawShip != null ? ShippingInfo.fromMap(rawShip) : null,
+      showDfmAndShipping: (map['showDfmAndShipping'] as bool?) ?? false,
       createdAt: _asEpochMs(map['createdAt']),
       updatedAt: _asEpochMs(map['updatedAt']),
     );

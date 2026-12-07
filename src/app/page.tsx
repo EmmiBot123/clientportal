@@ -22,6 +22,14 @@ export default function HomePage() {
     }
   }, [isDemoMode, loading, user, router]);
 
+  if (!isDemoMode && (loading || user)) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-[#F2F4F7]">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-300 border-t-emerald-600" />
+      </div>
+    );
+  }
+
   return (
     <div className="flex min-h-dvh flex-col">
       <AppNavbar />

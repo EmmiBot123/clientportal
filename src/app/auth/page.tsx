@@ -2,9 +2,10 @@
 
 import React, { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, Download, Eye, EyeOff, LogIn, ShieldCheck } from "lucide-react";
+import { AlertCircle, Download, Eye, EyeOff, LockKeyhole, LogIn, ShieldCheck, X } from "lucide-react";
 import { AppNavbar } from "@/components/AppNavbar";
 import { DemoBanner } from "@/components/DemoBanner";
+import { triggerPostSignInAnimation } from "@/components/PcbWorkingOverlay";
 import { useAuth } from "@/context/AuthContext";
 import { APK_DOWNLOAD_URL } from "@/lib/app-links";
 import { getDashboardRoute } from "@/lib/role-routing";
@@ -17,7 +18,6 @@ export default function AuthPage() {
     isDemoMode,
     demoUsers,
     signInWithEmail,
-    signInWithGoogle,
     sendPasswordReset,
     switchDemoUser,
   } = useAuth();
@@ -31,6 +31,7 @@ export default function AuthPage() {
   const [invalidMap, setInvalidMap] = useState<Record<string, boolean>>({});
 
   const formRef = useRef<HTMLFormElement | null>(null);
+  const passwordInputRef = useRef<HTMLInputElement | null>(null);
   const emailId = useId();
   const emailErrId = useId();
   const passwordId = useId();
@@ -46,6 +47,29 @@ export default function AuthPage() {
 
   const handleFieldBlur = (el: HTMLInputElement) => {
     setInvalidMap((prev) => ({ ...prev, [el.name]: !el.validity.valid }));
+  };
+
+  const formatAuthError = (err: unknown): string => {
+    const raw = err instanceof Error ? err.message : String(err || "");
+    const lower = raw.toLowerCase();
+    if (
+      lower.includes("invalid-credential") ||
+      lower.includes("wrong-password") ||
+      lower.includes("user-not-found") ||
+      lower.includes("invalid-login-credentials")
+    ) {
+      return "The email/username or password you entered doesn't match our records. Please double-check and try again.";
+    }
+    if (lower.includes("invalid-email")) {
+      return "Please enter a valid email address or your assigned username.";
+    }
+    if (lower.includes("too-many-requests")) {
+      return "Too many unsuccessful sign-in attempts. Please wait a moment or reset your password.";
+    }
+    if (lower.includes("network-request-failed")) {
+      return "Network error while signing in. Check your internet connection and try again.";
+    }
+    return raw || "Authentication failed. Please check your credentials and try again.";
   };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -71,19 +95,47 @@ export default function AuthPage() {
 
     setSubmitting(true);
     try {
+      triggerPostSignInAnimation();
       await signInWithEmail(email, password);
       if (isDemoMode) {
         router.push(getDashboardRoute(user?.role));
       }
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Authentication failed.");
+      setErrorMsg(formatAuthError(err));
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="relative flex min-h-dvh flex-col overflow-hidden">
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 1200 800"
+        preserveAspectRatio="xMidYMid slice"
+        className="pointer-events-none fixed inset-0 -z-10 h-full w-full opacity-75"
+      >
+        <g fill="none" stroke="#E2E8F0" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M0 140 H260 L340 220 H560" />
+          <path d="M0 200 H210 L270 260 V420" />
+          <path d="M1200 180 H920 L840 260 H650" />
+          <path d="M1200 620 H940 L860 540 H640" />
+          <path d="M0 650 H280 L360 570 H540" />
+        </g>
+        <g fill="none" stroke="rgba(16, 185, 129, 0.35)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M0 140 H260 L340 220 H560" className="pcb-trace-pulse" />
+          <path d="M1200 180 H920 L840 260 H650" className="pcb-trace-pulse-slow" />
+          <path d="M1200 620 H940 L860 540 H640" className="pcb-trace-pulse" />
+          <path d="M0 650 H280 L360 570 H540" className="pcb-trace-pulse-slow" />
+        </g>
+        <g fill="#E2E8F0">
+          <circle cx="560" cy="220" r="4" />
+          <circle cx="270" cy="420" r="4" />
+          <circle cx="650" cy="260" r="4" />
+          <circle cx="640" cy="540" r="4" />
+          <circle cx="540" cy="570" r="4" />
+        </g>
+      </svg>
       <AppNavbar />
       <DemoBanner />
 
@@ -94,21 +146,14 @@ export default function AuthPage() {
             : "max-w-md justify-center"
         }`}
       >
-        <section className="flex-1 rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-6">
-          <h1 className="text-2xl font-bold">Sign in to TraceSync</h1>
+        <section className="cred-card flex-1 p-7 sm:p-8">
+          <span className="cred-kicker text-emerald-700">TraceSync • PCB Engineering</span>
+          <h1 className="mt-1.5 text-2xl font-extrabold tracking-tight text-slate-900">
+            Welcome back.
+          </h1>
           <p className="mt-1 text-sm text-[var(--fg-muted)]">
-            Accounts are created by TraceSync Admin. Sign in to open your Client, Staff, or Admin dashboard.
+            Sign in to open your Client, Staff, or Admin workspace.
           </p>
-
-          {errorMsg ? (
-            <div
-              role="alert"
-              className="mt-4 flex items-center gap-2 rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-500"
-            >
-              <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>{errorMsg}</span>
-            </div>
-          ) : null}
 
           {resetNotice ? (
             <div
@@ -124,9 +169,6 @@ export default function AuthPage() {
               <label htmlFor={emailId} className="block text-sm font-semibold">
                 Email or Username <span aria-hidden="true" className="text-red-500">*</span>
               </label>
-              <span className="block text-xs text-[var(--fg-muted)]">
-                Format: name@company.com or username
-              </span>
               <input
                 id={emailId}
                 name="email"
@@ -137,6 +179,7 @@ export default function AuthPage() {
                 autoCorrect="off"
                 autoCapitalize="none"
                 spellCheck={false}
+                placeholder="name@company.com or username"
                 value={email}
                 onChange={(e) => {
                   setEmail(e.target.value);
@@ -178,16 +221,15 @@ export default function AuthPage() {
                   Warning: this will display your password on the screen.
                 </span>
               </div>
-              <span id={passwordHintId} className="block text-xs text-[var(--fg-muted)]">
-                Minimum 8 characters.
-              </span>
               <input
+                ref={passwordInputRef}
                 id={passwordId}
                 name="password"
                 type={showPassword ? "text" : "password"}
                 required
                 minLength={8}
                 autoComplete="current-password"
+                placeholder="Minimum 8 characters"
                 value={password}
                 onChange={(e) => {
                   setPassword(e.target.value);
@@ -238,43 +280,19 @@ export default function AuthPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
+              className="cred-btn-primary w-full"
             >
               <LogIn className="h-4 w-4" aria-hidden="true" />
               {submitting ? "Please wait..." : "Sign In"}
             </button>
           </form>
 
-          <div className="my-5 flex items-center gap-3 text-xs text-[var(--fg-muted)]">
-            <span className="h-px flex-1 bg-[var(--border-col)]" />
-            <span>OR</span>
-            <span className="h-px flex-1 bg-[var(--border-col)]" />
-          </div>
-
-          <button
-            type="button"
-            onClick={async () => {
-              setErrorMsg(null);
-              try {
-                await signInWithGoogle();
-                if (isDemoMode) {
-                  router.push(getDashboardRoute(user?.role));
-                }
-              } catch (err) {
-                setErrorMsg(err instanceof Error ? err.message : "Google Sign-In failed.");
-              }
-            }}
-            className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-col)] bg-[var(--card-muted)] px-5 text-sm font-semibold transition hover:bg-[var(--card)]"
-          >
-            Continue with Google
-          </button>
-
           <a
             href={APK_DOWNLOAD_URL}
             download="TraceSync.apk"
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-3 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-5 text-xs font-semibold text-emerald-600 transition hover:bg-emerald-500/20 dark:text-emerald-400"
+            className="mt-5 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-500/20"
           >
             <Download className="h-4 w-4" aria-hidden="true" />
             Download Android App (.apk)
@@ -297,6 +315,7 @@ export default function AuthPage() {
                     key={u.uid}
                     type="button"
                     onClick={() => {
+                      triggerPostSignInAnimation();
                       switchDemoUser(u.uid);
                       router.push(getDashboardRoute(u.role));
                     }}
@@ -322,6 +341,79 @@ export default function AuthPage() {
           </section>
         ) : null}
       </main>
+
+      {errorMsg ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="auth-error-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm"
+          onClick={() => setErrorMsg(null)}
+        >
+          <div
+            className="cred-card cred-pop-in relative w-full max-w-sm p-6 text-center"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              aria-label="Close alert"
+              onClick={() => setErrorMsg(null)}
+              className="absolute right-4 top-4 rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+            >
+              <X className="h-4 w-4" />
+            </button>
+
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-red-50 border border-red-100 text-red-600">
+              <LockKeyhole className="h-6 w-6" aria-hidden="true" />
+            </div>
+
+            <span className="cred-kicker mt-4 block text-red-600">Sign-In Issue</span>
+            <h2
+              id="auth-error-title"
+              className="mt-1 text-lg font-extrabold tracking-tight text-slate-900"
+            >
+              Incorrect Credentials
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-slate-600">
+              {errorMsg}
+            </p>
+
+            <div className="mt-5 flex flex-col gap-2.5 sm:flex-row">
+              <button
+                type="button"
+                onClick={() => {
+                  setErrorMsg(null);
+                  passwordInputRef.current?.focus();
+                  passwordInputRef.current?.select();
+                }}
+                className="cred-btn-primary flex-1"
+              >
+                Try Again
+              </button>
+              {email.includes("@") ? (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const target = email.trim();
+                    setErrorMsg(null);
+                    try {
+                      await sendPasswordReset(target);
+                      setResetNotice(
+                        `Password reset email sent to ${target}. Check your inbox (and spam folder).`
+                      );
+                    } catch (err) {
+                      setErrorMsg(formatAuthError(err));
+                    }
+                  }}
+                  className="cred-btn-secondary flex-1"
+                >
+                  Reset Password
+                </button>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

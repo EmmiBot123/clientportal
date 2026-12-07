@@ -30,7 +30,7 @@ export function ProjectReportButton({
 }: ProjectReportButtonProps) {
   const [open, setOpen] = useState(false);
   const staffClientMessages = messages.filter(
-    (m) => (m.channel || "group") === "staff_client"
+    (m) => (m.channel || "group") === "group"
   );
 
   return (

@@ -14,15 +14,21 @@ Future<void> showTeamCallSheet({
   required AppUser currentUser,
   required List<AppUser> allUsers,
   PcbProject? project,
+  List<PcbProject>? clientProjects,
 }) async {
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
+    backgroundColor: const Color(0xFFF2F4F7),
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+    ),
     builder: (ctx) => _TeamCallSheet(
       currentUser: currentUser,
       allUsers: allUsers,
       project: project,
+      clientProjects: clientProjects,
     ),
   );
 }
@@ -31,11 +37,13 @@ class _TeamCallSheet extends StatefulWidget {
   final AppUser currentUser;
   final List<AppUser> allUsers;
   final PcbProject? project;
+  final List<PcbProject>? clientProjects;
 
   const _TeamCallSheet({
     required this.currentUser,
     required this.allUsers,
     this.project,
+    this.clientProjects,
   });
 
   @override
@@ -43,8 +51,10 @@ class _TeamCallSheet extends StatefulWidget {
 }
 
 class _TeamCallSheetState extends State<_TeamCallSheet> {
+  final _pcb = PcbService();
   bool _isGroup = false;
   String _search = '';
+  String _roleSegment = 'team';
   String _callType = 'video';
   late final TextEditingController _titleCtrl;
   final Set<String> _selectedUids = {};
@@ -55,7 +65,7 @@ class _TeamCallSheetState extends State<_TeamCallSheet> {
     _titleCtrl = TextEditingController(
       text: widget.project != null
           ? '${widget.project!.title} Sync'
-          : 'Aronlabz Engineering Sync',
+          : 'TraceSync Engineering Sync',
     );
     if (widget.project != null) {
       if (widget.project!.clientId != widget.currentUser.uid) {
@@ -74,181 +84,613 @@ class _TeamCallSheetState extends State<_TeamCallSheet> {
     super.dispose();
   }
 
+  List<AppUser> _filterCallableUsers(List<PcbProject> clientProjects) {
+    final isClient = widget.currentUser.role == 'client';
+    final allowedStaffIds = <String>{
+      if (widget.project?.assignedStaffId != null)
+        widget.project!.assignedStaffId!,
+      if (widget.project == null)
+        for (final p in clientProjects)
+          if (p.assignedStaffId != null) p.assignedStaffId!,
+    };
+
+    final q = _search.trim().toLowerCase();
+    final list = widget.allUsers.where((u) {
+      if (u.uid == widget.currentUser.uid) return false;
+      if (isClient) {
+        final isAllowed =
+            u.role == 'admin' || allowedStaffIds.contains(u.uid);
+        if (!isAllowed) return false;
+      }
+      if (q.isEmpty) return true;
+      return u.name.toLowerCase().contains(q) ||
+          u.role.toLowerCase().contains(q) ||
+          u.email.toLowerCase().contains(q);
+    }).toList();
+
+    list.sort((a, b) {
+      const order = {'admin': 0, 'staff': 1, 'client': 2};
+      final ra = order[a.role] ?? 3;
+      final rb = order[b.role] ?? 3;
+      if (ra != rb) return ra.compareTo(rb);
+      return a.name.compareTo(b.name);
+    });
+    return list;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final users = widget.allUsers
-        .where((u) => u.uid != widget.currentUser.uid)
-        .where((u) {
-          final q = _search.trim().toLowerCase();
-          if (q.isEmpty) return true;
-          return u.name.toLowerCase().contains(q) ||
-              u.role.toLowerCase().contains(q) ||
-              u.email.toLowerCase().contains(q);
-        })
+    final isClient = widget.currentUser.role == 'client';
+    final needsClientStream =
+        isClient && widget.project == null && widget.clientProjects == null;
+
+    if (!needsClientStream) {
+      return _buildSheetBody(widget.clientProjects ?? const []);
+    }
+
+    return StreamBuilder<List<PcbProject>>(
+      stream: _pcb.streamProjectsForUser(widget.currentUser),
+      builder: (_, snap) => _buildSheetBody(snap.data ?? const []),
+    );
+  }
+
+  Widget _buildSheetBody(List<PcbProject> clientProjects) {
+    final allCallable = _filterCallableUsers(clientProjects);
+    final isClient = widget.currentUser.role == 'client';
+    final teamUsers = allCallable
+        .where((u) => u.role == 'staff' || u.role == 'admin')
         .toList();
+    final clientUsers =
+        allCallable.where((u) => u.role == 'client').toList();
+    final users = isClient
+        ? allCallable
+        : (_roleSegment == 'team' ? teamUsers : clientUsers);
 
     return DraggableScrollableSheet(
       initialChildSize: 0.78,
       maxChildSize: 0.94,
       minChildSize: 0.45,
       expand: false,
-      builder: (_, scrollCtrl) => Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              'Call Directory & Group Calls',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 10),
-            SegmentedButton<bool>(
-              segments: const [
-                ButtonSegment(value: false, label: Text('1-on-1 Call')),
-                ButtonSegment(value: true, label: Text('Group Call')),
-              ],
-              selected: {_isGroup},
-              onSelectionChanged: (s) => setState(() => _isGroup = s.first),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.search),
-                hintText: 'Search Admin, Staff, or Client...',
+      builder: (_, scrollCtrl) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: 10),
+          Center(
+            child: Container(
+              width: 38,
+              height: 4,
+              decoration: BoxDecoration(
+                color: const Color(0xFFCBD5E1),
+                borderRadius: BorderRadius.circular(999),
               ),
-              onChanged: (v) => setState(() => _search = v),
             ),
-            if (_isGroup) ...[
-              const SizedBox(height: 10),
-              TextField(
-                controller: _titleCtrl,
-                decoration: const InputDecoration(labelText: 'Group Call Title'),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  ChoiceChip(
-                    label: const Text('Video'),
-                    selected: _callType == 'video',
-                    onSelected: (_) => setState(() => _callType = 'video'),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 14, 10),
+            child: Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Call Directory',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.5,
+                      color: Color(0xFF0F172A),
+                    ),
                   ),
-                  const SizedBox(width: 8),
-                  ChoiceChip(
-                    label: const Text('Voice Only'),
-                    selected: _callType == 'audio',
-                    onSelected: (_) => setState(() => _callType = 'audio'),
+                ),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(
+                    Icons.close_rounded,
+                    size: 20,
+                    color: Color(0xFF64748B),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: const Color(0xFFE8ECF2),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFFDDE3EC)),
+              ),
+              child: Row(
+                children: [
+                  for (final entry in const [
+                    (false, '1-on-1 Call'),
+                    (true, 'Group Call'),
+                  ])
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => setState(() => _isGroup = entry.$1),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 160),
+                          padding: const EdgeInsets.symmetric(vertical: 9),
+                          decoration: BoxDecoration(
+                            color: _isGroup == entry.$1
+                                ? Colors.white
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(10),
+                            boxShadow: _isGroup == entry.$1
+                                ? const [
+                                    BoxShadow(
+                                      color: Color(0x140F172A),
+                                      blurRadius: 6,
+                                      offset: Offset(0, 2),
+                                    ),
+                                  ]
+                                : null,
+                          ),
+                          child: Center(
+                            child: Text(
+                              entry.$2,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: _isGroup == entry.$1
+                                    ? FontWeight.w800
+                                    : FontWeight.w600,
+                                color: _isGroup == entry.$1
+                                    ? const Color(0xFF0F172A)
+                                    : const Color(0xFF64748B),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+              ),
+              child: TextField(
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(
+                    Icons.search_rounded,
+                    size: 20,
+                    color: Color(0xFF64748B),
+                  ),
+                  hintText: widget.currentUser.role == 'client'
+                      ? 'Search assigned engineer or admin...'
+                      : 'Search Admin, Staff, or Client...',
+                  hintStyle: const TextStyle(
+                    color: Color(0xFF94A3B8),
+                    fontSize: 13.5,
+                  ),
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                ),
+                onChanged: (v) => setState(() => _search = v),
+              ),
+            ),
+          ),
+          if (_isGroup) ...[
+            const SizedBox(height: 10),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: TextField(
+                  controller: _titleCtrl,
+                  decoration: const InputDecoration(
+                    prefixIcon: Icon(
+                      Icons.edit_outlined,
+                      size: 18,
+                      color: Color(0xFF64748B),
+                    ),
+                    hintText: 'Group Call Title',
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
+                  for (final mode in const [
+                    ('video', 'Video', Icons.videocam_outlined),
+                    ('audio', 'Voice Only', Icons.call_outlined),
+                  ])
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: GestureDetector(
+                        onTap: () => setState(() => _callType = mode.$1),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 150),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 7,
+                          ),
+                          decoration: BoxDecoration(
+                            color: _callType == mode.$1
+                                ? const Color(0xFF0F172A)
+                                : Colors.white,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: _callType == mode.$1
+                                  ? const Color(0xFF0F172A)
+                                  : const Color(0xFFE2E8F0),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                mode.$3,
+                                size: 15,
+                                color: _callType == mode.$1
+                                    ? Colors.white
+                                    : const Color(0xFF475569),
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                mode.$2,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: _callType == mode.$1
+                                      ? Colors.white
+                                      : const Color(0xFF475569),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          if (!isClient) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Row(
+                children: [
+                  _CallRoleTab(
+                    label: 'Team',
+                    count: teamUsers.length,
+                    selected: _roleSegment == 'team',
+                    onTap: () => setState(() => _roleSegment = 'team'),
+                  ),
+                  const SizedBox(width: 20),
+                  _CallRoleTab(
+                    label: 'Clients',
+                    count: clientUsers.length,
+                    selected: _roleSegment == 'clients',
+                    onTap: () => setState(() => _roleSegment = 'clients'),
                   ),
                 ],
               ),
-            ],
-            const SizedBox(height: 10),
-            Expanded(
-              child: ListView.builder(
-                controller: scrollCtrl,
-                itemCount: users.length,
-                itemBuilder: (_, i) {
-                  final u = users[i];
-                  if (_isGroup) {
-                    final checked = _selectedUids.contains(u.uid);
-                    return CheckboxListTile(
-                      value: checked,
-                      onChanged: (v) {
-                        setState(() {
-                          if (v == true) {
-                            _selectedUids.add(u.uid);
-                          } else {
-                            _selectedUids.remove(u.uid);
-                          }
-                        });
-                      },
-                      title: Text(u.name),
-                      subtitle: Text('${u.role.toUpperCase()} • ${u.availability.replaceAll('_', ' ')}'),
-                    );
-                  }
-                  return ListTile(
-                    title: Text(u.name),
-                    subtitle: Text('${u.role.toUpperCase()} • ${u.availability.replaceAll('_', ' ')}'),
-                    trailing: Wrap(
-                      spacing: 6,
-                      children: [
-                        IconButton(
-                          tooltip: 'Voice Call',
-                          icon: const Icon(Icons.call_outlined),
-                          onPressed: () {
-                            Navigator.pop(context);
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => DirectCallScreen(
-                                  currentUser: widget.currentUser,
-                                  calleeUid: u.uid,
-                                  calleeName: u.name,
-                                  projectId: widget.project?.id ?? 'general',
-                                  projectTitle: widget.project?.title ??
-                                      'Aronlabz Direct Call',
-                                  callType: 'audio',
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                        IconButton(
-                          tooltip: 'Video Call',
-                          icon: const Icon(
-                            Icons.videocam_outlined,
-                            color: Color(0xFF059669),
-                          ),
-                          onPressed: () {
-                            Navigator.pop(context);
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => DirectCallScreen(
-                                  currentUser: widget.currentUser,
-                                  calleeUid: u.uid,
-                                  calleeName: u.name,
-                                  projectId: widget.project?.id ?? 'general',
-                                  projectTitle: widget.project?.title ??
-                                      'Aronlabz Direct Call',
-                                  callType: 'video',
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
             ),
-            if (_isGroup)
-              FilledButton.icon(
-                onPressed: _selectedUids.isEmpty
-                    ? null
-                    : () {
-                        Navigator.pop(context);
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => GroupCallScreen(
-                              currentUser: widget.currentUser,
-                              allUsers: widget.allUsers,
-                              projectId: widget.project?.id ?? 'general',
-                              projectTitle: widget.project?.title ??
-                                  'Team Engineering Room',
-                              title: _titleCtrl.text,
-                              callType: _callType,
-                              invitedUids: _selectedUids.toList(),
+            const SizedBox(height: 10),
+          ],
+          Expanded(
+            child: users.isEmpty
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        widget.currentUser.role == 'client'
+                            ? 'No assigned engineer or admin available yet.'
+                            : 'No matching contacts found.',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Color(0xFF64748B),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  )
+                : ListView.builder(
+                    controller: scrollCtrl,
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                    itemCount: users.length,
+                    itemBuilder: (_, i) {
+                      final u = users[i];
+                      final initial =
+                          u.name.isNotEmpty ? u.name[0].toUpperCase() : '?';
+                      final checked = _selectedUids.contains(u.uid);
+                      final availColor = u.availability == 'available'
+                          ? const Color(0xFF059669)
+                          : u.availability == 'in_call'
+                              ? const Color(0xFFD97706)
+                              : const Color(0xFFDC2626);
+
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 9),
+                        decoration: BoxDecoration(
+                          color: _isGroup && checked
+                              ? const Color(0xFF0F172A)
+                              : Colors.white,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: _isGroup && checked
+                                ? const Color(0xFF0F172A)
+                                : const Color(0xFFE2E8F0),
+                          ),
+                        ),
+                        child: Material(
+                          color: Colors.transparent,
+                          borderRadius: BorderRadius.circular(999),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(999),
+                            onTap: _isGroup
+                                ? () {
+                                    setState(() {
+                                      if (checked) {
+                                        _selectedUids.remove(u.uid);
+                                      } else {
+                                        _selectedUids.add(u.uid);
+                                      }
+                                    });
+                                  }
+                                : null,
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                10,
+                                9,
+                                12,
+                                9,
+                              ),
+                              child: Row(
+                                children: [
+                                  Stack(
+                                    children: [
+                                      CircleAvatar(
+                                        radius: 20,
+                                        backgroundColor: _isGroup && checked
+                                            ? Colors.white.withValues(
+                                                alpha: 0.16,
+                                              )
+                                            : (u.role == 'client'
+                                                ? const Color(0xFFECFDF5)
+                                                : const Color(0xFFF1F5F9)),
+                                        child: Text(
+                                          initial,
+                                          style: TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w800,
+                                            color: _isGroup && checked
+                                                ? Colors.white
+                                                : (u.role == 'client'
+                                                    ? const Color(0xFF059669)
+                                                    : const Color(0xFF0F172A)),
+                                          ),
+                                        ),
+                                      ),
+                                      Positioned(
+                                        right: 0,
+                                        bottom: 0,
+                                        child: Container(
+                                          width: 10,
+                                          height: 10,
+                                          decoration: BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            color: availColor,
+                                            border: Border.all(
+                                              color: _isGroup && checked
+                                                  ? const Color(0xFF0F172A)
+                                                  : Colors.white,
+                                              width: 2,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          u.name,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 14.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: _isGroup && checked
+                                                ? Colors.white
+                                                : const Color(0xFF0F172A),
+                                          ),
+                                        ),
+                                        Text(
+                                          '${u.role.toUpperCase()} • ${u.availability.replaceAll('_', ' ')}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 11.5,
+                                            color: _isGroup && checked
+                                                ? Colors.white.withValues(
+                                                    alpha: 0.7,
+                                                  )
+                                                : const Color(0xFF64748B),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  if (_isGroup)
+                                    Padding(
+                                      padding: const EdgeInsets.only(right: 6),
+                                      child: Icon(
+                                        checked
+                                            ? Icons.check_circle_rounded
+                                            : Icons.radio_button_unchecked,
+                                        size: 21,
+                                        color: checked
+                                            ? const Color(0xFF34D399)
+                                            : const Color(0xFFCBD5E1),
+                                      ),
+                                    )
+                                  else ...[
+                                    IconButton(
+                                      tooltip: 'Voice Call',
+                                      visualDensity: VisualDensity.compact,
+                                      onPressed: () {
+                                        Navigator.pop(context);
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) => DirectCallScreen(
+                                              currentUser: widget.currentUser,
+                                              calleeUid: u.uid,
+                                              calleeName: u.name,
+                                              projectId:
+                                                  widget.project?.id ??
+                                                  'general',
+                                              projectTitle:
+                                                  widget.project?.title ??
+                                                  'TraceSync Direct Call',
+                                              callType: 'audio',
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                      icon: Container(
+                                        width: 36,
+                                        height: 36,
+                                        decoration: const BoxDecoration(
+                                          color: Color(0xFFF1F5F9),
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: const Icon(
+                                          Icons.call_outlined,
+                                          size: 17,
+                                          color: Color(0xFF0F172A),
+                                        ),
+                                      ),
+                                    ),
+                                    IconButton(
+                                      tooltip: 'Video Call',
+                                      visualDensity: VisualDensity.compact,
+                                      onPressed: () {
+                                        Navigator.pop(context);
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) => DirectCallScreen(
+                                              currentUser: widget.currentUser,
+                                              calleeUid: u.uid,
+                                              calleeName: u.name,
+                                              projectId:
+                                                  widget.project?.id ??
+                                                  'general',
+                                              projectTitle:
+                                                  widget.project?.title ??
+                                                  'TraceSync Direct Call',
+                                              callType: 'video',
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                      icon: Container(
+                                        width: 36,
+                                        height: 36,
+                                        decoration: const BoxDecoration(
+                                          color: Color(0xFFECFDF5),
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: const Icon(
+                                          Icons.videocam_outlined,
+                                          size: 18,
+                                          color: Color(0xFF059669),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
                             ),
                           ),
-                        );
-                      },
-                icon: const Icon(Icons.groups_outlined),
-                label: Text('Start Group Call (${_selectedUids.length + 1})'),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+          if (_isGroup)
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 14),
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF0F172A),
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size.fromHeight(50),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  onPressed: _selectedUids.isEmpty
+                      ? null
+                      : () {
+                          Navigator.pop(context);
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => GroupCallScreen(
+                                currentUser: widget.currentUser,
+                                allUsers: widget.allUsers,
+                                projectId: widget.project?.id ?? 'general',
+                                projectTitle:
+                                    widget.project?.title ??
+                                    'Team Engineering Room',
+                                title: _titleCtrl.text,
+                                callType: _callType,
+                                invitedUids: _selectedUids.toList(),
+                              ),
+                            ),
+                          );
+                        },
+                  icon: const Icon(Icons.groups_rounded, size: 19),
+                  label: Text(
+                    'Start Group Call (${_selectedUids.length + 1})',
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }
@@ -1040,6 +1482,72 @@ class _InCallChatBoxState extends State<_InCallChatBox> {
                   },
                 ),
               ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CallRoleTab extends StatelessWidget {
+  final String label;
+  final int count;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _CallRoleTab({
+    required this.label,
+    required this.count,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                    letterSpacing: -0.2,
+                    color: selected
+                        ? const Color(0xFF0F172A)
+                        : const Color(0xFF94A3B8),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  '$count',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: selected
+                        ? const Color(0xFF059669)
+                        : const Color(0xFFCBD5E1),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            height: 2.5,
+            width: selected ? 28 : 0,
+            decoration: BoxDecoration(
+              color: const Color(0xFF0F172A),
+              borderRadius: BorderRadius.circular(999),
             ),
           ),
         ],
