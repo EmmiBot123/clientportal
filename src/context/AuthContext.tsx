@@ -28,6 +28,7 @@ import {
   switchDemoRole,
   writeDemoDb,
 } from "@/lib/demo-store";
+import { resolveAuthIdentifier } from "@/lib/auth-identifier";
 import { getFirebaseServices, isFirebaseConfigured } from "@/lib/firebase";
 import type { AppUser, UserRole } from "@/types/pcb";
 
@@ -132,22 +133,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signInWithEmail = useCallback(async (email: string, password: string) => {
+    const { authEmail, username } = resolveAuthIdentifier(email);
     const fb = getFirebaseServices();
     if (!fb) {
       const db = readDemoDb();
       const match = db.users.find(
-        (u) => u.email.toLowerCase() === email.trim().toLowerCase()
+        (u) =>
+          u.email.toLowerCase() === authEmail ||
+          (username && u.username?.toLowerCase() === username)
       );
       if (!match) {
         throw new Error(
-          "No demo account with that email. Use one of the Demo Role buttons below or register a new client."
+          "No demo account with that email or username. Use one of the Demo Role buttons below."
         );
       }
       setDemoCurrentUid(match.uid);
       return;
     }
     try {
-      await signInWithEmailAndPassword(fb.auth, email.trim(), password);
+      await signInWithEmailAndPassword(fb.auth, authEmail, password);
     } catch (err) {
       const code =
         typeof err === "object" && err && "code" in err
@@ -159,7 +163,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         code === "auth/user-not-found"
       ) {
         throw new Error(
-          "Invalid email or password. If you created this account with Google, click 'Continue with Google' below, or use 'Forgot password?' to set/reset your password."
+          "Invalid email/username or password. If you created this account with Google, click 'Continue with Google' below, or use 'Forgot password?' to set/reset your password."
         );
       }
       throw err;

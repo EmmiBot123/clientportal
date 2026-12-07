@@ -169,9 +169,11 @@ class _AuthScreenState extends State<AuthScreen> {
                         TextFormField(
                           controller: _emailCtrl,
                           keyboardType: TextInputType.emailAddress,
-                          decoration: const InputDecoration(labelText: 'Email'),
-                          validator: (v) => (v == null || !v.contains('@'))
-                              ? 'Enter a valid email'
+                          decoration: const InputDecoration(
+                            labelText: 'Email or Username',
+                          ),
+                          validator: (v) => (v == null || v.trim().length < 3)
+                              ? 'Enter a valid email or username'
                               : null,
                         ),
                         const SizedBox(height: 12),

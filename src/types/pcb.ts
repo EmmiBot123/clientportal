@@ -17,6 +17,7 @@ export interface AppUser {
   uid: string;
   name: string;
   email: string;
+  username?: string;
   role: UserRole;
   specialty?: string;
   phone?: string;
@@ -68,6 +69,11 @@ export interface ShippingInfo {
   updatedAt: number;
 }
 
+export interface ProjectCustomField {
+  label: string;
+  value: string;
+}
+
 export interface PcbProject {
   id: string;
   title: string;
@@ -77,6 +83,7 @@ export interface PcbProject {
   clientEmail: string;
   clientPhone?: string;
   pcbSpecs: PcbSpecs;
+  customFields?: ProjectCustomField[];
   attachments: ProjectAttachment[];
   stage: PcbStage;
   customStages?: string[];

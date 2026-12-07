@@ -62,10 +62,16 @@ class AuthService extends ChangeNotifier {
     );
   }
 
+  String _resolveAuthEmail(String raw) {
+    final trimmed = raw.trim().toLowerCase();
+    if (trimmed.contains('@')) return trimmed;
+    return '$trimmed@users.tracesync.local';
+  }
+
   Future<void> signInWithEmail(String email, String password) async {
     try {
       await _auth.signInWithEmailAndPassword(
-        email: email.trim(),
+        email: _resolveAuthEmail(email),
         password: password,
       );
     } on FirebaseAuthException catch (e) {
@@ -73,7 +79,7 @@ class AuthService extends ChangeNotifier {
           e.code == 'wrong-password' ||
           e.code == 'user-not-found') {
         throw Exception(
-          'Invalid email or password. Use "Forgot password?" to reset or set a password.',
+          'Invalid email/username or password. Use "Forgot password?" to reset or set a password.',
         );
       }
       throw Exception(e.message ?? 'Sign-in failed.');

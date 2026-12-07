@@ -1,4 +1,5 @@
 import { deleteApp, initializeApp } from "firebase/app";
+import { resolveAuthIdentifier } from "@/lib/auth-identifier";
 import {
   createUserWithEmailAndPassword,
   getAuth,
@@ -49,6 +50,7 @@ import {
   type PcbSpecs,
   type PcbStage,
   type ProjectAttachment,
+  type ProjectCustomField,
   type ProjectImage,
   type ProjectMeeting,
   type ProjectMessage,
@@ -749,20 +751,6 @@ export async function createPcbRequest(input: {
   }
 
   const projectRef = doc(collection(fb.db, "projects"));
-  if (input.attachmentFiles?.length) {
-    for (const file of input.attachmentFiles) {
-      attachments.push(
-        await prepareAttachmentPayload(
-          projectRef.id,
-          file,
-          now,
-          input.client.uid,
-          attachments
-        )
-      );
-    }
-  }
-
   const projectData: Omit<PcbProject, "id"> = {
     title: input.title,
     description: input.description,
@@ -771,7 +759,7 @@ export async function createPcbRequest(input: {
     clientEmail: input.client.email,
     clientPhone: input.client.phone || "",
     pcbSpecs: input.pcbSpecs,
-    attachments,
+    attachments: [],
     stage: "Request Submitted",
     assignedStaffId: null,
     assignedStaffName: null,
@@ -787,7 +775,25 @@ export async function createPcbRequest(input: {
     updatedAt: now,
   };
 
+  // Create the project doc first so attachmentChunks security rules can verify projectExists()
   await setDoc(projectRef, projectData);
+
+  if (input.attachmentFiles?.length) {
+    for (const file of input.attachmentFiles) {
+      attachments.push(
+        await prepareAttachmentPayload(
+          projectRef.id,
+          file,
+          now,
+          input.client.uid,
+          attachments
+        )
+      );
+    }
+    if (attachments.length > 0) {
+      await updateDoc(projectRef, { attachments, updatedAt: Date.now() });
+    }
+  }
   await addDoc(collection(fb.db, "notifications"), {
     recipientRole: "admin",
     recipientUid: null,
@@ -1390,7 +1396,7 @@ export async function createUserAccountByAdmin(input: {
   setupEmailSent: boolean;
 }> {
   const cleanName = input.name.trim();
-  const cleanEmail = input.email.trim();
+  const { authEmail, username, isRealEmail } = resolveAuthIdentifier(input.email);
   const cleanSpecialty =
     input.role === "staff"
       ? input.specialty?.trim() || "PCB Design & Assembly"
@@ -1402,7 +1408,8 @@ export async function createUserAccountByAdmin(input: {
     const newUser: AppUser = {
       uid,
       name: cleanName,
-      email: cleanEmail,
+      email: authEmail,
+      ...(username ? { username } : {}),
       role: input.role,
       ...(cleanSpecialty ? { specialty: cleanSpecialty } : {}),
       ...(input.phone?.trim() ? { phone: input.phone.trim() } : {}),
@@ -1415,7 +1422,7 @@ export async function createUserAccountByAdmin(input: {
     }));
     return {
       uid,
-      email: cleanEmail,
+      email: username || authEmail,
       role: input.role,
       tempPassword: input.tempPassword,
       setupEmailSent: false,
@@ -1433,14 +1440,14 @@ export async function createUserAccountByAdmin(input: {
   try {
     const cred = await createUserWithEmailAndPassword(
       secondaryAuth,
-      cleanEmail,
+      authEmail,
       input.tempPassword
     );
     await updateProfile(cred.user, { displayName: cleanName });
 
-    if (input.sendSetupEmail) {
+    if (input.sendSetupEmail && isRealEmail) {
       try {
-        await sendPasswordResetEmail(secondaryAuth, cleanEmail);
+        await sendPasswordResetEmail(secondaryAuth, authEmail);
         setupEmailSent = true;
       } catch {
         setupEmailSent = false;
@@ -1450,7 +1457,8 @@ export async function createUserAccountByAdmin(input: {
     const profile: AppUser = {
       uid: cred.user.uid,
       name: cleanName,
-      email: cleanEmail,
+      email: authEmail,
+      ...(username ? { username } : {}),
       role: input.role,
       ...(cleanSpecialty ? { specialty: cleanSpecialty } : {}),
       ...(input.phone?.trim() ? { phone: input.phone.trim() } : {}),
@@ -1464,7 +1472,7 @@ export async function createUserAccountByAdmin(input: {
     await firebaseSignOut(secondaryAuth);
     return {
       uid: cred.user.uid,
-      email: cleanEmail,
+      email: username || authEmail,
       role: input.role,
       tempPassword: input.tempPassword,
       setupEmailSent,
@@ -1491,6 +1499,7 @@ export async function createProjectByAdmin(input: {
   title: string;
   description: string;
   pcbSpecs: PcbSpecs;
+  customFields?: ProjectCustomField[];
   customStages?: string[];
 }): Promise<string> {
   const now = Date.now();
@@ -1514,6 +1523,14 @@ export async function createProjectByAdmin(input: {
     },
   ];
 
+  const safeCustomFields = (input.customFields || [])
+    .map((f) => ({
+      label: f.label.trim().slice(0, 80),
+      value: f.value.trim().slice(0, 500),
+    }))
+    .filter((f) => f.label.length > 0)
+    .slice(0, 20);
+
   const fb = getFirebaseServices();
   if (!fb) {
     const id = makeId("pcb");
@@ -1526,6 +1543,7 @@ export async function createProjectByAdmin(input: {
       clientEmail: input.client.email,
       ...(input.client.phone ? { clientPhone: input.client.phone } : {}),
       pcbSpecs: input.pcbSpecs,
+      ...(safeCustomFields.length > 0 ? { customFields: safeCustomFields } : {}),
       attachments: [],
       stage: initialStage,
       customStages: stagesList,
@@ -1543,14 +1561,24 @@ export async function createProjectByAdmin(input: {
   }
 
   const ref = doc(collection(fb.db, "projects"));
+  const safeTitle = input.title.trim().slice(0, 150) || "Untitled Project";
+  const safeDescription =
+    input.description.trim().slice(0, 5000) ||
+    "Project scope and specifications.";
+  const safeSpecs: PcbSpecs = {
+    ...input.pcbSpecs,
+    layers: input.pcbSpecs.layers.trim().slice(0, 40) || "4 Layers",
+    dimensionsMm: input.pcbSpecs.dimensionsMm.trim().slice(0, 60) || "100x80",
+  };
   const projectData: Omit<PcbProject, "id"> = {
-    title: input.title.trim(),
-    description: input.description.trim(),
+    title: safeTitle,
+    description: safeDescription,
     clientId: input.client.uid,
     clientName: input.client.name,
     clientEmail: input.client.email,
     ...(input.client.phone ? { clientPhone: input.client.phone } : {}),
-    pcbSpecs: input.pcbSpecs,
+    pcbSpecs: safeSpecs,
+    ...(safeCustomFields.length > 0 ? { customFields: safeCustomFields } : {}),
     attachments: [],
     stage: initialStage,
     customStages: stagesList,

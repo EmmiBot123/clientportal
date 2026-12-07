@@ -27,6 +27,7 @@ rules_version = '2';
 // Collection: users/{uid}
 //   - uid: string (required, immutable, == doc uid, 1..128 chars)
 //   - name: string (required, 1..100 chars)
+//   - username: string | null (optional, 3..40 chars)
 //   - email: string (required, valid email, <= 254 chars, immutable)
 //   - role: string (required, 'client' | 'staff' | 'admin'; 'client' on self-create, 'client' | 'staff' on admin create)
 //   - avatarColor: string | null (optional, <= 30 chars)
@@ -60,6 +61,7 @@ rules_version = '2';
 //   - quoteNote: string | null (optional, 0..500 chars)
 //   - dfmChecklist: list | null (optional, <= 20 items)
 //   - shippingInfo: map | null (optional)
+//   - customFields: list | null (optional, <= 20 { label, value } maps)
 //   - createdAt: int (epoch ms) | timestamp (required, immutable)
 //   - updatedAt: int (epoch ms) | timestamp (required)
 //
@@ -456,13 +458,14 @@ service cloud.firestore {
     function isValidUser(data, uid) {
       return hasRequiredFields(['uid', 'name', 'email', 'role', 'createdAt']) &&
         hasOnlyAllowedFields([
-          'uid', 'name', 'email', 'role', 'createdAt',
+          'uid', 'name', 'username', 'email', 'role', 'createdAt',
           'specialty', 'avatarColor', 'phone', 'updatedAt',
           'mustChangePassword', 'availability', 'dateOfBirth', 'fcmTokens'
         ]) &&
         isBoundedString(data.uid, 1, 128) &&
         data.uid == uid &&
         isBoundedString(data.name, 1, 100) &&
+        isOptionalBoundedString(data, 'username', 3, 40) &&
         isValidEmail(data.email) &&
         data.role in ['client', 'staff', 'admin'] &&
         isValidEpochOrTimestamp(data.createdAt) &&
@@ -488,7 +491,7 @@ service cloud.firestore {
           'assignedStaffId', 'assignedStaffName', 'stageHistory',
           'quotedAmount', 'currency', 'estimatedDays',
           'quoteStatus', 'quoteNote', 'dfmChecklist', 'shippingInfo',
-          'createdAt', 'updatedAt'
+          'customFields', 'createdAt', 'updatedAt'
         ]) &&
         isBoundedString(data.title, 1, 150) &&
         isBoundedString(data.description, 1, 5000) &&
@@ -516,6 +519,14 @@ service cloud.firestore {
           (data.dfmChecklist is list && data.dfmChecklist.size() <= 20)) &&
         (!('shippingInfo' in data) || data.shippingInfo == null ||
           (data.shippingInfo is map && data.shippingInfo.keys().size() <= 10)) &&
+        (!('customFields' in data) || data.customFields == null ||
+          (data.customFields is list && data.customFields.size() <= 20 &&
+            (data.customFields.size() == 0 ||
+              (data.customFields[0] is map &&
+               data.customFields[0].keys().hasAll(['label', 'value']) &&
+               data.customFields[0].keys().hasOnly(['label', 'value']) &&
+               isBoundedString(data.customFields[0].label, 1, 80) &&
+               isBoundedString(data.customFields[0].value, 0, 500))))) &&
         isValidEpochOrTimestamp(data.createdAt) &&
         isValidEpochOrTimestamp(data.updatedAt);
     }
@@ -830,7 +841,7 @@ service cloud.firestore {
           (
             isAdmin() &&
             request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(['role', 'specialty', 'name', 'updatedAt', 'mustChangePassword'])
+              .hasOnly(['role', 'specialty', 'name', 'username', 'updatedAt', 'mustChangePassword'])
           )
         );
 
@@ -845,8 +856,15 @@ service cloud.firestore {
         isAdmin()
       );
 
-      allow create: if isAdmin() &&
-        isValidProject(request.resource.data);
+      allow create: if isValidProject(request.resource.data) && (
+        isAdmin() ||
+        (
+          isClient() &&
+          request.resource.data.clientId == request.auth.uid &&
+          request.resource.data.stage == 'Request Submitted' &&
+          request.resource.data.assignedStaffId == null
+        )
+      );
 
       allow update: if isValidProject(request.resource.data) &&
         areImmutableFieldsUnchanged(['clientId', 'createdAt']) &&
@@ -858,7 +876,7 @@ service cloud.firestore {
                 'assignedStaffId', 'assignedStaffName', 'stage', 'customStages',
                 'stageHistory', 'updatedAt', 'quotedAmount', 'currency',
                 'estimatedDays', 'quoteStatus', 'quoteNote', 'dfmChecklist',
-                'shippingInfo', 'attachments'
+                'shippingInfo', 'attachments', 'customFields'
               ])
           ) ||
           (

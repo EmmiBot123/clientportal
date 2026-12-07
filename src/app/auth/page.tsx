@@ -122,17 +122,18 @@ export default function AuthPage() {
           <form ref={formRef} noValidate onSubmit={handleSubmit} className="mt-5 space-y-4">
             <div className="space-y-1.5">
               <label htmlFor={emailId} className="block text-sm font-semibold">
-                Email Address <span aria-hidden="true" className="text-red-500">*</span>
+                Email or Username <span aria-hidden="true" className="text-red-500">*</span>
               </label>
               <span className="block text-xs text-[var(--fg-muted)]">
-                Format: name@company.com
+                Format: name@company.com or username
               </span>
               <input
                 id={emailId}
                 name="email"
-                type="email"
+                type="text"
                 required
-                autoComplete="email"
+                minLength={3}
+                autoComplete="username"
                 autoCorrect="off"
                 autoCapitalize="none"
                 spellCheck={false}
@@ -149,7 +150,7 @@ export default function AuthPage() {
               />
               <div id={emailErrId} className="aron-error-msg">
                 <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>Enter a valid email address (e.g., you@company.com).</span>
+                <span>Enter your email address or username (3+ chars).</span>
               </div>
             </div>
 

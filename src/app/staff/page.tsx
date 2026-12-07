@@ -388,44 +388,43 @@ export default function StaffWorkspacePage() {
                     );
                   })
                   .map((p) => {
-                  const active = p.id === selectedProject?.id;
-                  return (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedId(p.id);
-                        setNextStage(p.stage);
-                        setImageStage(p.stage);
-                      }}
-                      className={`w-full rounded-lg border p-4 text-start transition ${
-                        active
+                    const active = p.id === selectedProject?.id;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedId(p.id);
+                          setNextStage(p.stage);
+                          setImageStage(p.stage);
+                        }}
+                        className={`w-full rounded-lg border p-4 text-start transition ${active
                           ? "border-emerald-500 bg-emerald-500/10 ring-1 ring-emerald-500/30"
                           : "border-[var(--border-col)] bg-[var(--card)] hover:border-[var(--brand)]"
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <p className="font-semibold leading-snug">{p.title}</p>
-                        {unreadByProject[p.id] ? (
-                          <span className="shrink-0 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
-                            {unreadByProject[p.id]} msg
+                          }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="font-semibold leading-snug">{p.title}</p>
+                          {unreadByProject[p.id] ? (
+                            <span className="shrink-0 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                              {unreadByProject[p.id]} msg
+                            </span>
+                          ) : null}
+                        </div>
+                        <p className="mt-1 text-xs text-[var(--fg-muted)]">
+                          Client: {p.clientName} • {p.pcbSpecs.layers}
+                        </p>
+                        <div className="mt-3 flex items-center justify-between text-xs">
+                          <span className="rounded-md bg-emerald-500/15 px-2 py-0.5 font-semibold text-emerald-500">
+                            {p.stage}
                           </span>
-                        ) : null}
-                      </div>
-                      <p className="mt-1 text-xs text-[var(--fg-muted)]">
-                        Client: {p.clientName} • {p.pcbSpecs.layers}
-                      </p>
-                      <div className="mt-3 flex items-center justify-between text-xs">
-                        <span className="rounded-md bg-emerald-500/15 px-2 py-0.5 font-semibold text-emerald-500">
-                          {p.stage}
-                        </span>
-                        <span className="text-[var(--fg-muted)]">
-                          Qty {p.pcbSpecs.quantity}
-                        </span>
-                      </div>
-                    </button>
-                  );
-                })}
+                          <span className="text-[var(--fg-muted)]">
+                            Qty {p.pcbSpecs.quantity}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
               </div>
             )}
           </aside>
@@ -513,11 +512,10 @@ export default function StaffWorkspacePage() {
                       key={t.id}
                       type="button"
                       onClick={() => setActiveTab(t.id)}
-                      className={`border-b-2 px-4 py-2 text-sm font-medium transition ${
-                        activeTab === t.id
-                          ? "border-emerald-500 text-[var(--fg)]"
-                          : "border-transparent text-[var(--fg-muted)] hover:text-[var(--fg)]"
-                      }`}
+                      className={`border-b-2 px-4 py-2 text-sm font-medium transition ${activeTab === t.id
+                        ? "border-emerald-500 text-[var(--fg)]"
+                        : "border-transparent text-[var(--fg-muted)] hover:text-[var(--fg)]"
+                        }`}
                     >
                       {t.label}
                     </button>
@@ -525,355 +523,355 @@ export default function StaffWorkspacePage() {
                 </nav>
 
                 {activeTab === "stage" ? (
-                <div className="space-y-6">
-                <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-                  <form
-                    onSubmit={handleStageSubmit}
-                    className="space-y-4 rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-5"
-                  >
-                    <h3 className="flex items-center gap-2 text-base font-bold">
-                      <Layers className="h-4 w-4 text-emerald-500" aria-hidden="true" />
-                      Update Project Stage
-                    </h3>
-
-                    <div className="space-y-1.5">
-                      <label htmlFor={stageSelectId} className="block text-xs font-semibold">
-                        Current / Next Stage
-                      </label>
-                      <select
-                        id={stageSelectId}
-                        value={
-                          (selectedProject.customStages?.length
-                            ? selectedProject.customStages
-                            : [...PCB_STAGES]
-                          ).includes(nextStage)
-                            ? nextStage
-                            : selectedProject.stage
-                        }
-                        onChange={(e) => setNextStage(e.target.value as PcbStage)}
-                        className="aron-select"
+                  <div className="space-y-6">
+                    <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+                      <form
+                        onSubmit={handleStageSubmit}
+                        className="space-y-4 rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-5"
                       >
+                        <h3 className="flex items-center gap-2 text-base font-bold">
+                          <Layers className="h-4 w-4 text-emerald-500" aria-hidden="true" />
+                          Update Project Stage
+                        </h3>
+
+                        <div className="space-y-1.5">
+                          <label htmlFor={stageSelectId} className="block text-xs font-semibold">
+                            Current / Next Stage
+                          </label>
+                          <select
+                            id={stageSelectId}
+                            value={
+                              (selectedProject.customStages?.length
+                                ? selectedProject.customStages
+                                : [...PCB_STAGES]
+                              ).includes(nextStage)
+                                ? nextStage
+                                : selectedProject.stage
+                            }
+                            onChange={(e) => setNextStage(e.target.value as PcbStage)}
+                            className="aron-select"
+                          >
+                            {(selectedProject.customStages?.length
+                              ? selectedProject.customStages
+                              : [...PCB_STAGES]
+                            ).map((s) => (
+                              <option key={s} value={s}>
+                                {s}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label htmlFor={stageNoteId} className="block text-xs font-semibold">
+                            Engineering Progress Note
+                          </label>
+                          <textarea
+                            id={stageNoteId}
+                            value={stageNote}
+                            onChange={(e) => setStageNote(e.target.value)}
+                            placeholder="e.g., Completed DRC/ERC checks and generated Gerber X2 + Pick-and-Place files."
+                            className="aron-textarea"
+                          />
+                        </div>
+
+                        <button
+                          type="submit"
+                          disabled={updatingStage}
+                          className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                        >
+                          <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                          {updatingStage ? "Saving Stage..." : "Publish Stage Update"}
+                        </button>
+                      </form>
+
+                      <form
+                        onSubmit={handleImageUpload}
+                        className="space-y-4 rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-5"
+                      >
+                        <h3 className="flex items-center gap-2 text-base font-bold">
+                          <ImagePlus className="h-4 w-4 text-emerald-500" aria-hidden="true" />
+                          Submit PCB Work Image
+                        </h3>
+
+                        <div className="space-y-1.5">
+                          <label htmlFor={imgFileId} className="block text-xs font-semibold">
+                            Select Render / Fabrication Photo
+                          </label>
+                          <input
+                            id={imgFileId}
+                            type="file"
+                            accept="image/*"
+                            required
+                            onChange={(e) => setImageFile(e.target.files?.[0] || null)}
+                            className="w-full rounded-xl border border-dashed border-[var(--border-col)] bg-[var(--card-muted)]/40 p-2.5 text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-emerald-600 file:px-3 file:py-1.5 file:font-semibold file:text-white"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label htmlFor={imgStageId} className="block text-xs font-semibold">
+                            Stage Tag
+                          </label>
+                          <select
+                            id={imgStageId}
+                            value={imageStage}
+                            onChange={(e) => setImageStage(e.target.value as PcbStage)}
+                            className="aron-select"
+                          >
+                            {PCB_STAGES.map((s) => (
+                              <option key={s} value={s}>
+                                {s}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label htmlFor={imgCaptionId} className="block text-xs font-semibold">
+                            Image Caption
+                          </label>
+                          <input
+                            id={imgCaptionId}
+                            type="text"
+                            required
+                            value={imageCaption}
+                            onChange={(e) => setImageCaption(e.target.value)}
+                            placeholder="e.g., Top copper 3D render & SMD reflow QC"
+                            className="aron-input"
+                          />
+                        </div>
+
+                        <button
+                          type="submit"
+                          disabled={uploadingImg || !imageFile}
+                          className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-amber-600 px-4 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
+                        >
+                          <Upload className="h-4 w-4" aria-hidden="true" />
+                          {uploadingImg ? "Uploading..." : "Upload Image to Client & Admin"}
+                        </button>
+                      </form>
+                    </div>
+
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        if (!selectedProject || !user || !gerberFile) return;
+                        setUploadingGerber(true);
+                        setFeedback(null);
+                        setErrorBanner(null);
+                        try {
+                          const added = await uploadProjectAttachment({
+                            project: selectedProject,
+                            file: gerberFile,
+                            uploader: user,
+                          });
+                          setGerberFile(null);
+                          setFeedback(
+                            added.url === "#"
+                              ? `File "${added.name}" could not be stored.`
+                              : `Uploaded "${added.name}" — now viewable in Client, Staff & Admin.`
+                          );
+                        } catch (err) {
+                          setErrorBanner(
+                            err instanceof Error ? err.message : "Failed to upload Gerber file."
+                          );
+                        } finally {
+                          setUploadingGerber(false);
+                        }
+                      }}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-4"
+                    >
+                      <div className="space-y-1">
+                        <h3 className="text-sm font-bold">Upload Gerber ZIP / BOM / Schematic</h3>
+                        <p className="text-xs text-[var(--fg-muted)]">
+                          Supports .zip, .gbr, .gtl, .gbl, .drl, .csv, .pdf (auto-compressed for Spark plan)
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <input
+                          type="file"
+                          accept=".zip,.gbr,.gtl,.gbl,.gts,.gbs,.gto,.gbo,.gm1,.gko,.drl,.csv,.pdf,.txt"
+                          onChange={(e) => setGerberFile(e.target.files?.[0] || null)}
+                          className="max-w-xs rounded-xl border border-dashed border-[var(--border-col)] bg-[var(--card-muted)]/40 p-2 text-xs file:mr-2 file:rounded-lg file:border-0 file:bg-emerald-600 file:px-2.5 file:py-1 file:font-semibold file:text-white"
+                        />
+                        <button
+                          type="submit"
+                          disabled={uploadingGerber || !gerberFile}
+                          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                        >
+                          <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                          {uploadingGerber ? "Uploading..." : "Upload File"}
+                        </button>
+                      </div>
+                    </form>
+
+                    <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="text-base font-semibold">Design Project Stages</h3>
+                        <span className="text-xs text-[var(--fg-muted)]">
+                          Customize workflow stages for this project
+                        </span>
+                      </div>
+                      <div className="mt-3 flex flex-wrap gap-2">
                         {(selectedProject.customStages?.length
                           ? selectedProject.customStages
                           : [...PCB_STAGES]
-                        ).map((s) => (
-                          <option key={s} value={s}>
-                            {s}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <label htmlFor={stageNoteId} className="block text-xs font-semibold">
-                        Engineering Progress Note
-                      </label>
-                      <textarea
-                        id={stageNoteId}
-                        value={stageNote}
-                        onChange={(e) => setStageNote(e.target.value)}
-                        placeholder="e.g., Completed DRC/ERC checks and generated Gerber X2 + Pick-and-Place files."
-                        className="aron-textarea"
-                      />
-                    </div>
-
-                    <button
-                      type="submit"
-                      disabled={updatingStage}
-                      className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
-                    >
-                      <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                      {updatingStage ? "Saving Stage..." : "Publish Stage Update"}
-                    </button>
-                  </form>
-
-                  <form
-                    onSubmit={handleImageUpload}
-                    className="space-y-4 rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-5"
-                  >
-                    <h3 className="flex items-center gap-2 text-base font-bold">
-                      <ImagePlus className="h-4 w-4 text-emerald-500" aria-hidden="true" />
-                      Submit PCB Work Image
-                    </h3>
-
-                    <div className="space-y-1.5">
-                      <label htmlFor={imgFileId} className="block text-xs font-semibold">
-                        Select Render / Fabrication Photo
-                      </label>
-                      <input
-                        id={imgFileId}
-                        type="file"
-                        accept="image/*"
-                        required
-                        onChange={(e) => setImageFile(e.target.files?.[0] || null)}
-                        className="w-full rounded-xl border border-dashed border-[var(--border-col)] bg-[var(--card-muted)]/40 p-2.5 text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-emerald-600 file:px-3 file:py-1.5 file:font-semibold file:text-white"
-                      />
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <label htmlFor={imgStageId} className="block text-xs font-semibold">
-                        Stage Tag
-                      </label>
-                      <select
-                        id={imgStageId}
-                        value={imageStage}
-                        onChange={(e) => setImageStage(e.target.value as PcbStage)}
-                        className="aron-select"
-                      >
-                        {PCB_STAGES.map((s) => (
-                          <option key={s} value={s}>
-                            {s}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <label htmlFor={imgCaptionId} className="block text-xs font-semibold">
-                        Image Caption
-                      </label>
-                      <input
-                        id={imgCaptionId}
-                        type="text"
-                        required
-                        value={imageCaption}
-                        onChange={(e) => setImageCaption(e.target.value)}
-                        placeholder="e.g., Top copper 3D render & SMD reflow QC"
-                        className="aron-input"
-                      />
-                    </div>
-
-                    <button
-                      type="submit"
-                      disabled={uploadingImg || !imageFile}
-                      className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-amber-600 px-4 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
-                    >
-                      <Upload className="h-4 w-4" aria-hidden="true" />
-                      {uploadingImg ? "Uploading..." : "Upload Image to Client & Admin"}
-                    </button>
-                  </form>
-                </div>
-
-                <form
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    if (!selectedProject || !user || !gerberFile) return;
-                    setUploadingGerber(true);
-                    setFeedback(null);
-                    setErrorBanner(null);
-                    try {
-                      const added = await uploadProjectAttachment({
-                        project: selectedProject,
-                        file: gerberFile,
-                        uploader: user,
-                      });
-                      setGerberFile(null);
-                      setFeedback(
-                        added.url === "#"
-                          ? `File "${added.name}" could not be stored.`
-                          : `Uploaded "${added.name}" — now viewable in Client, Staff & Admin.`
-                      );
-                    } catch (err) {
-                      setErrorBanner(
-                        err instanceof Error ? err.message : "Failed to upload Gerber file."
-                      );
-                    } finally {
-                      setUploadingGerber(false);
-                    }
-                  }}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-4"
-                >
-                  <div className="space-y-1">
-                    <h3 className="text-sm font-bold">Upload Gerber ZIP / BOM / Schematic</h3>
-                    <p className="text-xs text-[var(--fg-muted)]">
-                      Supports .zip, .gbr, .gtl, .gbl, .drl, .csv, .pdf (auto-compressed for Spark plan)
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <input
-                      type="file"
-                      accept=".zip,.gbr,.gtl,.gbl,.gts,.gbs,.gto,.gbo,.gm1,.gko,.drl,.csv,.pdf,.txt"
-                      onChange={(e) => setGerberFile(e.target.files?.[0] || null)}
-                      className="max-w-xs rounded-xl border border-dashed border-[var(--border-col)] bg-[var(--card-muted)]/40 p-2 text-xs file:mr-2 file:rounded-lg file:border-0 file:bg-emerald-600 file:px-2.5 file:py-1 file:font-semibold file:text-white"
-                    />
-                    <button
-                      type="submit"
-                      disabled={uploadingGerber || !gerberFile}
-                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
-                    >
-                      <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-                      {uploadingGerber ? "Uploading..." : "Upload File"}
-                    </button>
-                  </div>
-                </form>
-
-                <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-base font-semibold">Design Project Stages</h3>
-                    <span className="text-xs text-[var(--fg-muted)]">
-                      Customize workflow stages for this project
-                    </span>
-                  </div>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {(selectedProject.customStages?.length
-                      ? selectedProject.customStages
-                      : [...PCB_STAGES]
-                    ).map((st, idx, arr) => (
-                      <span
-                        key={`${st}-${idx}`}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-col)] bg-[var(--card-muted)]/50 px-2.5 py-1.5 text-xs font-medium"
-                      >
-                        <span>
-                          {idx + 1}. {st}
-                        </span>
-                        {arr.length > 1 ? (
-                          <button
-                            type="button"
-                            disabled={savingStages}
-                            aria-label={`Remove stage ${st}`}
-                            onClick={async () => {
-                              setSavingStages(true);
-                              try {
-                                await updateProjectStagesList({
-                                  project: selectedProject,
-                                  stages: arr.filter((_, i) => i !== idx),
-                                });
-                              } finally {
-                                setSavingStages(false);
-                              }
-                            }}
-                            className="text-[var(--fg-muted)] hover:text-red-500"
+                        ).map((st, idx, arr) => (
+                          <span
+                            key={`${st}-${idx}`}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-col)] bg-[var(--card-muted)]/50 px-2.5 py-1.5 text-xs font-medium"
                           >
-                            <Trash2 className="h-3 w-3" aria-hidden="true" />
-                          </button>
-                        ) : null}
-                      </span>
-                    ))}
-                  </div>
-                  <form
-                    onSubmit={async (e) => {
-                      e.preventDefault();
-                      const trimmed = newCustomStage.trim();
-                      if (!trimmed || savingStages) return;
-                      const current = selectedProject.customStages?.length
-                        ? selectedProject.customStages
-                        : [...PCB_STAGES];
-                      if (current.includes(trimmed)) return;
-                      setSavingStages(true);
-                      setNewCustomStage("");
-                      try {
-                        await updateProjectStagesList({
-                          project: selectedProject,
-                          stages: [...current, trimmed],
-                        });
-                      } finally {
-                        setSavingStages(false);
-                      }
-                    }}
-                    className="mt-3 flex gap-2"
-                  >
-                    <input
-                      type="text"
-                      value={newCustomStage}
-                      onChange={(e) => setNewCustomStage(e.target.value)}
-                      placeholder="Add new custom stage (e.g. DFM Sign-off)..."
-                      className="aron-input !min-h-[38px] flex-1 text-xs"
-                    />
-                    <button
-                      type="submit"
-                      disabled={savingStages || !newCustomStage.trim()}
-                      className="inline-flex min-h-[38px] items-center gap-1 rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
-                    >
-                      <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                      Add Stage
-                    </button>
-                  </form>
-                </div>
+                            <span>
+                              {idx + 1}. {st}
+                            </span>
+                            {arr.length > 1 ? (
+                              <button
+                                type="button"
+                                disabled={savingStages}
+                                aria-label={`Remove stage ${st}`}
+                                onClick={async () => {
+                                  setSavingStages(true);
+                                  try {
+                                    await updateProjectStagesList({
+                                      project: selectedProject,
+                                      stages: arr.filter((_, i) => i !== idx),
+                                    });
+                                  } finally {
+                                    setSavingStages(false);
+                                  }
+                                }}
+                                className="text-[var(--fg-muted)] hover:text-red-500"
+                              >
+                                <Trash2 className="h-3 w-3" aria-hidden="true" />
+                              </button>
+                            ) : null}
+                          </span>
+                        ))}
+                      </div>
+                      <form
+                        onSubmit={async (e) => {
+                          e.preventDefault();
+                          const trimmed = newCustomStage.trim();
+                          if (!trimmed || savingStages) return;
+                          const current = selectedProject.customStages?.length
+                            ? selectedProject.customStages
+                            : [...PCB_STAGES];
+                          if (current.includes(trimmed)) return;
+                          setSavingStages(true);
+                          setNewCustomStage("");
+                          try {
+                            await updateProjectStagesList({
+                              project: selectedProject,
+                              stages: [...current, trimmed],
+                            });
+                          } finally {
+                            setSavingStages(false);
+                          }
+                        }}
+                        className="mt-3 flex gap-2"
+                      >
+                        <input
+                          type="text"
+                          value={newCustomStage}
+                          onChange={(e) => setNewCustomStage(e.target.value)}
+                          placeholder="Add new custom stage (e.g. DFM Sign-off)..."
+                          className="aron-input !min-h-[38px] flex-1 text-xs"
+                        />
+                        <button
+                          type="submit"
+                          disabled={savingStages || !newCustomStage.trim()}
+                          className="inline-flex min-h-[38px] items-center gap-1 rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                        >
+                          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                          Add Stage
+                        </button>
+                      </form>
+                    </div>
 
-                <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-5">
-                  <h3 className="mb-4 text-base font-bold">Stage History</h3>
-                  <StageTimeline
-                    currentStage={selectedProject.stage}
-                    stages={selectedProject.customStages}
-                    history={selectedProject.stageHistory}
-                  />
-                </div>
-                </div>
+                    <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-5">
+                      <h3 className="mb-4 text-base font-bold">Stage History</h3>
+                      <StageTimeline
+                        currentStage={selectedProject.stage}
+                        stages={selectedProject.customStages}
+                        history={selectedProject.stageHistory}
+                      />
+                    </div>
+                  </div>
                 ) : null}
 
                 {activeTab === "dfm" ? (
-                <div className="space-y-5">
-                  <DfmChecklistCard
-                    project={selectedProject}
-                    currentUser={user}
-                    editable
-                  />
-                  <ShippingTrackerCard
-                    project={selectedProject}
-                    currentUser={user}
-                    editable
-                  />
-                </div>
+                  <div className="space-y-5">
+                    <DfmChecklistCard
+                      project={selectedProject}
+                      currentUser={user}
+                      editable
+                    />
+                    <ShippingTrackerCard
+                      project={selectedProject}
+                      currentUser={user}
+                      editable
+                    />
+                  </div>
                 ) : null}
 
                 {activeTab === "photos" ? (
-                <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-5">
-                  <h3 className="mb-4 text-base font-bold">
-                    Submitted Work Images ({images.length})
-                  </h3>
-                  <ImageGalleryModal images={images} currentUser={user} />
-                </div>
+                  <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-5">
+                    <h3 className="mb-4 text-base font-bold">
+                      Submitted Work Images ({images.length})
+                    </h3>
+                    <ImageGalleryModal images={images} currentUser={user} />
+                  </div>
                 ) : null}
 
                 {activeTab === "chat" ? (
-                <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-5">
-                  <h3 className="mb-3 flex items-center gap-2 text-base font-bold">
-                    <MessageSquare className="h-4 w-4 text-emerald-500" aria-hidden="true" />
-                    Client Communication
-                  </h3>
-                  <ProjectChat
-                    project={selectedProject}
-                    currentUser={user}
-                    onStartCall={(callType) =>
-                      setOutgoingCall({
-                        project: selectedProject,
-                        calleeUid: selectedProject.clientId,
-                        calleeName: selectedProject.clientName,
-                        callType,
-                      })
-                    }
-                  />
-                </div>
+                  <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-5">
+                    <h3 className="mb-3 flex items-center gap-2 text-base font-bold">
+                      <MessageSquare className="h-4 w-4 text-emerald-500" aria-hidden="true" />
+                      Client Communication
+                    </h3>
+                    <ProjectChat
+                      project={selectedProject}
+                      currentUser={user}
+                      onStartCall={(callType) =>
+                        setOutgoingCall({
+                          project: selectedProject,
+                          calleeUid: selectedProject.clientId,
+                          calleeName: selectedProject.clientName,
+                          callType,
+                        })
+                      }
+                    />
+                  </div>
                 ) : null}
 
                 {activeTab === "calls" ? (
-                <div className="space-y-6">
-                <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-5">
-                  <h3 className="mb-3 text-base font-bold">
-                    Call History ({calls.length + groupCalls.length})
-                  </h3>
-                  <CallHistoryList calls={calls} groupCalls={groupCalls} />
-                </div>
+                  <div className="space-y-6">
+                    <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-5">
+                      <h3 className="mb-3 text-base font-bold">
+                        Call History ({calls.length + groupCalls.length})
+                      </h3>
+                      <CallHistoryList calls={calls} groupCalls={groupCalls} />
+                    </div>
 
-                <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-5">
-                  <h3 className="mb-3 text-base font-bold">
-                    Scheduled Calls &amp; Reviews ({meetings.length})
-                  </h3>
-                  <MeetingScheduler
-                    project={selectedProject}
-                    currentUser={user}
-                    meetings={meetings}
-                    onStartCall={(callType) =>
-                      setOutgoingCall({
-                        project: selectedProject,
-                        calleeUid: selectedProject.clientId,
-                        calleeName: selectedProject.clientName,
-                        callType,
-                      })
-                    }
-                  />
-                </div>
-                </div>
+                    <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-5">
+                      <h3 className="mb-3 text-base font-bold">
+                        Scheduled Calls &amp; Reviews ({meetings.length})
+                      </h3>
+                      <MeetingScheduler
+                        project={selectedProject}
+                        currentUser={user}
+                        meetings={meetings}
+                        onStartCall={(callType) =>
+                          setOutgoingCall({
+                            project: selectedProject,
+                            calleeUid: selectedProject.clientId,
+                            calleeName: selectedProject.clientName,
+                            callType,
+                          })
+                        }
+                      />
+                    </div>
+                  </div>
                 ) : null}
               </>
             ) : null}

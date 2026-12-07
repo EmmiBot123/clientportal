@@ -119,6 +119,15 @@ export default function AdminDashboardPage() {
   const [npDim, setNpDim] = useState("100x80");
   const [npQty, setNpQty] = useState("10");
   const [npUrgency, setNpUrgency] = useState<"Standard" | "Express">("Standard");
+  const [npVisibleSpecs, setNpVisibleSpecs] = useState({
+    layers: true,
+    dimensions: true,
+    quantity: true,
+    urgency: true,
+  });
+  const [npCustomFields, setNpCustomFields] = useState<
+    Array<{ label: string; value: string }>
+  >([]);
   const [creatingProj, setCreatingProj] = useState(false);
   const [staffFeedback, setStaffFeedback] = useState<string | null>(null);
   const [staffError, setStaffError] = useState<string | null>(null);
@@ -451,11 +460,10 @@ export default function AdminDashboardPage() {
               key={t.id}
               type="button"
               onClick={() => setAdminTab(t.id)}
-              className={`border-b-2 px-4 py-2.5 text-sm font-medium transition ${
-                adminTab === t.id
+              className={`border-b-2 px-4 py-2.5 text-sm font-medium transition ${adminTab === t.id
                   ? "border-emerald-500 text-[var(--fg)]"
                   : "border-transparent text-[var(--fg-muted)] hover:text-[var(--fg)]"
-              }`}
+                }`}
             >
               {t.label}
             </button>
@@ -464,206 +472,205 @@ export default function AdminDashboardPage() {
 
         {adminTab === "requests" ? (
           <div className="space-y-6">
-          <section className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--fg-muted)]">
-                Pipeline Stage Distribution
-              </h2>
-              <span className="text-xs text-[var(--fg-muted)]">
-                {projects.filter((p) => p.quoteStatus === "accepted").length} quotes accepted •{" "}
-                {projects.filter((p) => p.pcbSpecs.urgency === "Express").length} express
-              </span>
-            </div>
-            <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
-              {PCB_STAGES.map((stage) => {
-                const count = projects.filter((p) => p.stage === stage).length;
-                const pct = projects.length > 0 ? Math.round((count / projects.length) * 100) : 0;
-                return (
-                  <button
-                    key={stage}
-                    type="button"
-                    onClick={() => setFilterStage(filterStage === stage ? "all" : stage)}
-                    className={`rounded-lg border p-2.5 text-left transition ${
-                      filterStage === stage
-                        ? "border-emerald-500 bg-emerald-500/10"
-                        : "border-[var(--border-col)] bg-[var(--card-muted)]/35 hover:border-[var(--brand)]"
-                    }`}
+            <section className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--fg-muted)]">
+                  Pipeline Stage Distribution
+                </h2>
+                <span className="text-xs text-[var(--fg-muted)]">
+                  {projects.filter((p) => p.quoteStatus === "accepted").length} quotes accepted •{" "}
+                  {projects.filter((p) => p.pcbSpecs.urgency === "Express").length} express
+                </span>
+              </div>
+              <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+                {PCB_STAGES.map((stage) => {
+                  const count = projects.filter((p) => p.stage === stage).length;
+                  const pct = projects.length > 0 ? Math.round((count / projects.length) * 100) : 0;
+                  return (
+                    <button
+                      key={stage}
+                      type="button"
+                      onClick={() => setFilterStage(filterStage === stage ? "all" : stage)}
+                      className={`rounded-lg border p-2.5 text-left transition ${filterStage === stage
+                          ? "border-emerald-500 bg-emerald-500/10"
+                          : "border-[var(--border-col)] bg-[var(--card-muted)]/35 hover:border-[var(--brand)]"
+                        }`}
+                    >
+                      <p className="truncate text-[11px] font-medium text-[var(--fg-muted)]">{stage}</p>
+                      <p className="mt-1 text-lg font-semibold">
+                        {count}{" "}
+                        <span className="text-[11px] font-normal text-[var(--fg-muted)]">({pct}%)</span>
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            <section className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 id={tableCaptionId} className="text-base font-semibold">
+                  PCB Work Requests
+                </h2>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <search className="relative">
+                    <Search
+                      className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--fg-muted)]"
+                      aria-hidden="true"
+                    />
+                    <input
+                      type="search"
+                      aria-label="Search PCB projects"
+                      placeholder="Search project, client, staff..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      className="aron-input !min-h-[40px] !w-56 !pl-9 text-xs"
+                    />
+                  </search>
+                  <label htmlFor="stage-filter" className="text-xs font-semibold text-[var(--fg-muted)]">
+                    Filter:
+                  </label>
+                  <select
+                    id="stage-filter"
+                    value={filterStage}
+                    onChange={(e) => setFilterStage(e.target.value)}
+                    className="aron-select !min-h-[40px] !w-auto text-sm"
                   >
-                    <p className="truncate text-[11px] font-medium text-[var(--fg-muted)]">{stage}</p>
-                    <p className="mt-1 text-lg font-semibold">
-                      {count}{" "}
-                      <span className="text-[11px] font-normal text-[var(--fg-muted)]">({pct}%)</span>
-                    </p>
+                    <option value="all">All Requests</option>
+                    <option value="unassigned">Unassigned Only</option>
+                    <option value="Request Submitted">Request Submitted</option>
+                    <option value="Assigned">Assigned</option>
+                    <option value="Schematic & PCB Layout">Schematic &amp; PCB Layout</option>
+                    <option value="Fabrication & Assembly">Fabrication &amp; Assembly</option>
+                    <option value="QC & Testing">QC &amp; Testing</option>
+                    <option value="Completed">Completed</option>
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const rows = [
+                        ["ID", "Title", "Client", "Email", "Stage", "Staff", "Quote", "QuoteStatus", "Urgency", "Quantity", "Created"],
+                        ...filteredProjects.map((p) => [
+                          p.id,
+                          p.title,
+                          p.clientName,
+                          p.clientEmail,
+                          p.stage,
+                          p.assignedStaffName || "Unassigned",
+                          p.quotedAmount !== undefined ? `${p.currency || "INR"} ${p.quotedAmount}` : "",
+                          p.quoteStatus || "pending",
+                          p.pcbSpecs.urgency,
+                          String(p.pcbSpecs.quantity),
+                          new Date(p.createdAt).toISOString(),
+                        ]),
+                      ];
+                      const csv = rows
+                        .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","))
+                        .join("\n");
+                      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement("a");
+                      a.href = url;
+                      a.download = `aronlabz-projects-${new Date().toISOString().slice(0, 10)}.csv`;
+                      a.click();
+                      URL.revokeObjectURL(url);
+                    }}
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[var(--border-col)] bg-[var(--card)] px-3 text-xs font-medium hover:bg-[var(--card-muted)]"
+                  >
+                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                    Export CSV
                   </button>
-                );
-              })}
-            </div>
-          </section>
+                </div>
+              </div>
 
-          <section className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 id={tableCaptionId} className="text-base font-semibold">
-              PCB Work Requests
-            </h2>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <search className="relative">
-                <Search
-                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--fg-muted)]"
-                  aria-hidden="true"
-                />
-                <input
-                  type="search"
-                  aria-label="Search PCB projects"
-                  placeholder="Search project, client, staff..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="aron-input !min-h-[40px] !w-56 !pl-9 text-xs"
-                />
-              </search>
-              <label htmlFor="stage-filter" className="text-xs font-semibold text-[var(--fg-muted)]">
-                Filter:
-              </label>
-              <select
-                id="stage-filter"
-                value={filterStage}
-                onChange={(e) => setFilterStage(e.target.value)}
-                className="aron-select !min-h-[40px] !w-auto text-sm"
+              <div
+                tabIndex={0}
+                role="region"
+                aria-labelledby={tableCaptionId}
+                className="table-wrapper aron-scroll"
               >
-                <option value="all">All Requests</option>
-                <option value="unassigned">Unassigned Only</option>
-                <option value="Request Submitted">Request Submitted</option>
-                <option value="Assigned">Assigned</option>
-                <option value="Schematic & PCB Layout">Schematic &amp; PCB Layout</option>
-                <option value="Fabrication & Assembly">Fabrication &amp; Assembly</option>
-                <option value="QC & Testing">QC &amp; Testing</option>
-                <option value="Completed">Completed</option>
-              </select>
-              <button
-                type="button"
-                onClick={() => {
-                  const rows = [
-                    ["ID", "Title", "Client", "Email", "Stage", "Staff", "Quote", "QuoteStatus", "Urgency", "Quantity", "Created"],
-                    ...filteredProjects.map((p) => [
-                      p.id,
-                      p.title,
-                      p.clientName,
-                      p.clientEmail,
-                      p.stage,
-                      p.assignedStaffName || "Unassigned",
-                      p.quotedAmount !== undefined ? `${p.currency || "INR"} ${p.quotedAmount}` : "",
-                      p.quoteStatus || "pending",
-                      p.pcbSpecs.urgency,
-                      String(p.pcbSpecs.quantity),
-                      new Date(p.createdAt).toISOString(),
-                    ]),
-                  ];
-                  const csv = rows
-                    .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","))
-                    .join("\n");
-                  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-                  const url = URL.createObjectURL(blob);
-                  const a = document.createElement("a");
-                  a.href = url;
-                  a.download = `aronlabz-projects-${new Date().toISOString().slice(0, 10)}.csv`;
-                  a.click();
-                  URL.revokeObjectURL(url);
-                }}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[var(--border-col)] bg-[var(--card)] px-3 text-xs font-medium hover:bg-[var(--card-muted)]"
-              >
-                <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                Export CSV
-              </button>
-            </div>
-          </div>
-
-          <div
-            tabIndex={0}
-            role="region"
-            aria-labelledby={tableCaptionId}
-            className="table-wrapper aron-scroll"
-          >
-            <table className="aron-table">
-              <thead>
-                <tr>
-                  <th scope="col">Project</th>
-                  <th scope="col">Client</th>
-                  <th scope="col">Specs</th>
-                  <th scope="col">Stage</th>
-                  <th scope="col">Assigned Staff</th>
-                  <th scope="col">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredProjects.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="py-10 text-center text-sm text-[var(--fg-muted)]">
-                      No matching PCB requests found.
-                    </td>
-                  </tr>
-                ) : (
-                  filteredProjects.map((proj) => (
-                    <tr key={proj.id}>
-                      <th scope="row">
-                        <div className="font-semibold">{proj.title}</div>
-                        <div className="mt-0.5 font-mono text-xs text-[var(--fg-muted)]">
-                          {proj.id}
-                        </div>
-                      </th>
-                      <td data-label="Client">
-                        <div className="text-sm font-medium">{proj.clientName}</div>
-                        <div className="text-xs text-[var(--fg-muted)]">{proj.clientEmail}</div>
-                      </td>
-                      <td data-label="Specs" className="text-xs">
-                        {proj.pcbSpecs.layers} • {proj.pcbSpecs.dimensionsMm} • Qty{" "}
-                        {proj.pcbSpecs.quantity}
-                      </td>
-                      <td data-label="Stage">
-                        <span className="inline-flex rounded-full bg-emerald-500/15 px-2.5 py-1 text-xs font-semibold text-emerald-500">
-                          {proj.stage}
-                        </span>
-                      </td>
-                      <td data-label="Assigned Staff" className="text-sm">
-                        {proj.assignedStaffName || (
-                          <span className="font-medium text-amber-500">Unassigned</span>
-                        )}
-                      </td>
-                      <td data-label="Actions">
-                        <div className="flex flex-wrap gap-2">
-                          <button
-                            type="button"
-                            onClick={() => openAssignModal(proj)}
-                            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-700"
-                          >
-                            <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
-                            {proj.assignedStaffId ? "Reassign" : "Assign Staff"}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => openInspectProject(proj, "all")}
-                            className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-[var(--border-col)] px-3 text-xs font-medium hover:bg-[var(--card-muted)]"
-                          >
-                            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                            Inspect
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => openInspectProject(proj, "chat")}
-                            className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/10 px-3 text-xs font-medium text-sky-600 hover:bg-sky-500/20 dark:text-sky-400"
-                          >
-                            <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                            Chat
-                          </button>
-                        </div>
-                      </td>
+                <table className="aron-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Project</th>
+                      <th scope="col">Client</th>
+                      <th scope="col">Specs</th>
+                      <th scope="col">Stage</th>
+                      <th scope="col">Assigned Staff</th>
+                      <th scope="col">Actions</th>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+                  </thead>
+                  <tbody>
+                    {filteredProjects.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="py-10 text-center text-sm text-[var(--fg-muted)]">
+                          No matching PCB requests found.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredProjects.map((proj) => (
+                        <tr key={proj.id}>
+                          <th scope="row">
+                            <div className="font-semibold">{proj.title}</div>
+                            <div className="mt-0.5 font-mono text-xs text-[var(--fg-muted)]">
+                              {proj.id}
+                            </div>
+                          </th>
+                          <td data-label="Client">
+                            <div className="text-sm font-medium">{proj.clientName}</div>
+                            <div className="text-xs text-[var(--fg-muted)]">{proj.clientEmail}</div>
+                          </td>
+                          <td data-label="Specs" className="text-xs">
+                            {proj.pcbSpecs.layers} • {proj.pcbSpecs.dimensionsMm} • Qty{" "}
+                            {proj.pcbSpecs.quantity}
+                          </td>
+                          <td data-label="Stage">
+                            <span className="inline-flex rounded-full bg-emerald-500/15 px-2.5 py-1 text-xs font-semibold text-emerald-500">
+                              {proj.stage}
+                            </span>
+                          </td>
+                          <td data-label="Assigned Staff" className="text-sm">
+                            {proj.assignedStaffName || (
+                              <span className="font-medium text-amber-500">Unassigned</span>
+                            )}
+                          </td>
+                          <td data-label="Actions">
+                            <div className="flex flex-wrap gap-2">
+                              <button
+                                type="button"
+                                onClick={() => openAssignModal(proj)}
+                                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-700"
+                              >
+                                <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                                {proj.assignedStaffId ? "Reassign" : "Assign Staff"}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => openInspectProject(proj, "all")}
+                                className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-[var(--border-col)] px-3 text-xs font-medium hover:bg-[var(--card-muted)]"
+                              >
+                                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                                Inspect
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => openInspectProject(proj, "chat")}
+                                className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/10 px-3 text-xs font-medium text-sky-600 hover:bg-sky-500/20 dark:text-sky-400"
+                              >
+                                <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                                Chat
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
           </div>
-        </section>
-        </div>
         ) : null}
 
         {adminTab === "team" ? (
@@ -700,456 +707,454 @@ export default function AdminDashboardPage() {
               <h2 className="text-base font-semibold">
                 Team &amp; Role Management ({allUsers.length})
               </h2>
-          <p className="mt-1 text-xs text-[var(--fg-muted)]">
-            Create Client or Staff accounts with a temporary password (forced change on first login) and/or send an email setup link.
-          </p>
-
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (!newStaffName.trim() || !newStaffEmail.trim() || newStaffTempPwd.length < 8) {
-                setStaffError("Provide name, valid email, and temporary password (8+ chars).");
-                return;
-              }
-              setCreatingStaff(true);
-              setStaffError(null);
-              setStaffFeedback(null);
-              setCreatedCreds(null);
-              try {
-                const res = await createUserAccountByAdmin({
-                  name: newStaffName,
-                  email: newStaffEmail,
-                  role: newUserRole,
-                  specialty: newStaffSpec,
-                  phone: newUserPhone,
-                  tempPassword: newStaffTempPwd,
-                  sendSetupEmail: sendSetupLink,
-                });
-                setCreatedCreds({
-                  name: newStaffName.trim(),
-                  email: res.email,
-                  role: newUserRole,
-                  phone: newUserPhone.trim(),
-                  tempPassword: res.tempPassword,
-                  setupEmailSent: res.setupEmailSent,
-                });
-                setStaffFeedback(
-                  `${newUserRole === "staff" ? "Staff" : "Client"} account created for ${newStaffName.trim()}${
-                    res.setupEmailSent
-                      ? " and a password setup email link was sent!"
-                      : "!"
-                  }`
-                );
-                setNewStaffName("");
-                setNewStaffEmail("");
-                setNewStaffSpec("");
-                setNewUserPhone("");
-              } catch (err) {
-                setStaffError(
-                  err instanceof Error ? err.message : "Failed to create account."
-                );
-              } finally {
-                setCreatingStaff(false);
-              }
-            }}
-            className="mt-4 space-y-3 rounded-xl border border-[var(--border-col)] bg-[var(--card-muted)]/30 p-4"
-          >
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
-              <select
-                aria-label="New account role"
-                value={newUserRole}
-                onChange={(e) => setNewUserRole(e.target.value as "client" | "staff")}
-                className="aron-select !min-h-[42px] text-xs font-semibold"
-              >
-                <option value="client">Role: Client</option>
-                <option value="staff">Role: Staff</option>
-              </select>
-              <input
-                type="text"
-                required
-                aria-label="New user name"
-                placeholder="Full Name"
-                value={newStaffName}
-                onChange={(e) => setNewStaffName(e.target.value)}
-                className="aron-input !min-h-[42px] text-xs"
-              />
-              <input
-                type="email"
-                required
-                aria-label="New user email"
-                placeholder="user@company.com"
-                value={newStaffEmail}
-                onChange={(e) => setNewStaffEmail(e.target.value)}
-                className="aron-input !min-h-[42px] text-xs"
-              />
-              <input
-                type="text"
-                required={newUserRole === "staff"}
-                list={newUserRole === "staff" ? "staff-specialties" : undefined}
-                aria-label={
-                  newUserRole === "staff"
-                    ? "Staff speciality"
-                    : "Phone or WhatsApp number (optional)"
-                }
-                placeholder={
-                  newUserRole === "staff"
-                    ? "Speciality (e.g. Software Dev, Hardware Eng)"
-                    : "WhatsApp / Phone (with country code)"
-                }
-                value={newUserRole === "staff" ? newStaffSpec : newUserPhone}
-                onChange={(e) =>
-                  newUserRole === "staff"
-                    ? setNewStaffSpec(e.target.value)
-                    : setNewUserPhone(e.target.value)
-                }
-                className="aron-input !min-h-[42px] text-xs"
-              />
-              <datalist id="staff-specialties">
-                <option value="Hardware Engineering" />
-                <option value="Software Dev" />
-                <option value="PCB Layout & Routing" />
-                <option value="Firmware & Embedded" />
-                <option value="QC & Testing" />
-                <option value="DFM & Fabrication" />
-              </datalist>
-              <div className="flex gap-1.5">
-                <input
-                  type="text"
-                  required
-                  minLength={8}
-                  aria-label="Temporary password"
-                  placeholder="Temp password (8+ chars)"
-                  value={newStaffTempPwd}
-                  onChange={(e) => setNewStaffTempPwd(e.target.value)}
-                  className="aron-input !min-h-[42px] flex-1 font-mono text-xs"
-                />
-                <button
-                  type="button"
-                  title="Generate random temporary password"
-                  onClick={() => {
-                    const rand = Math.random().toString(36).slice(2, 8).toUpperCase();
-                    setNewStaffTempPwd(`Aron#${rand}`);
-                  }}
-                  className="inline-flex min-h-[42px] items-center justify-center rounded-xl border border-[var(--border-col)] bg-[var(--card)] px-2.5 text-xs hover:bg-[var(--card-muted)]"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-[var(--fg-muted)]">
-                <input
-                  type="checkbox"
-                  checked={sendSetupLink}
-                  onChange={(e) => setSendSetupLink(e.target.checked)}
-                />
-                <span>Also email password-setup link via Firebase Auth (free)</span>
-              </label>
-
-              <button
-                type="submit"
-                disabled={creatingStaff}
-                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
-              >
-                <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
-                {creatingStaff
-                  ? "Creating..."
-                  : newUserRole === "staff"
-                  ? "Create Staff Account"
-                  : "Create Client Account"}
-              </button>
-            </div>
-
-            {staffError ? (
-              <p role="alert" className="text-xs text-red-500">
-                {staffError}
+              <p className="mt-1 text-xs text-[var(--fg-muted)]">
+                Create Client or Staff accounts with a temporary password (forced change on first login) and/or send an email setup link.
               </p>
-            ) : null}
 
-            {staffFeedback ? (
-              <p role="status" className="text-xs font-medium text-emerald-500">
-                {staffFeedback}
-              </p>
-            ) : null}
-
-            {createdCreds ? (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs">
-                <div>
-                  <p className="font-semibold text-emerald-600">
-                    Share these temporary credentials with {createdCreds.name} ({createdCreds.role}) — they will be prompted to set a new password on first login:
-                  </p>
-                  <p className="mt-1 font-mono">
-                    Email: {createdCreds.email} | Temp Password: {createdCreds.tempPassword}
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const loginUrl = window.location.href.replace(/\/admin\/?$/, "/auth");
-                      const msg = `Welcome to TraceSync!\nLogin URL: ${loginUrl}\nEmail: ${createdCreds.email}\nTemporary Password: ${createdCreds.tempPassword}\n(You will be asked to change this password on your first sign-in.)`;
-                      void navigator.clipboard?.writeText(msg);
-                      setStaffFeedback("Copied login credentials to clipboard!");
-                    }}
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[var(--border-col)] bg-[var(--card)] px-3 font-semibold hover:bg-[var(--card-muted)]"
-                  >
-                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                    Copy
-                  </button>
-                  <a
-                    href={(() => {
-                      const loginUrl =
-                        typeof window !== "undefined"
-                          ? window.location.href.replace(/\/admin\/?$/, "/auth")
-                          : "https://emmibot123.github.io/clientportal/auth/";
-                      const msg = `Welcome to TraceSync!\nLogin URL: ${loginUrl}\nEmail: ${createdCreds.email}\nTemporary Password: ${createdCreds.tempPassword}\n(You will be asked to change this password on your first sign-in.)`;
-                      const digits = (createdCreds.phone || "").replace(/[^0-9]/g, "");
-                      return digits
-                        ? `https://wa.me/${digits}?text=${encodeURIComponent(msg)}`
-                        : `https://wa.me/?text=${encodeURIComponent(msg)}`;
-                    })()}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-emerald-600 px-3 font-semibold text-white hover:bg-emerald-700"
-                  >
-                    <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                    Share on WhatsApp
-                  </a>
-                </div>
-              </div>
-            ) : null}
-          </form>
-
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
-            <input
-              type="search"
-              value={userSearch}
-              onChange={(e) => setUserSearch(e.target.value)}
-              placeholder="Search users by name or email..."
-              className="aron-input !min-h-[38px] max-w-xs text-xs"
-            />
-            <div className="flex items-center gap-1.5">
-              {(["all", "client", "staff", "admin"] as const).map((r) => (
-                <button
-                  key={r}
-                  type="button"
-                  onClick={() => setUserRoleFilter(r)}
-                  className={`rounded-md border px-2.5 py-1 text-xs font-medium capitalize ${
-                    userRoleFilter === r
-                      ? "border-emerald-500 bg-emerald-500/15 text-emerald-600"
-                      : "border-[var(--border-col)] bg-[var(--card)] text-[var(--fg-muted)]"
-                  }`}
-                >
-                  {r}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
-            {allUsers
-              .filter((member) => {
-                if (userRoleFilter !== "all" && member.role !== userRoleFilter) return false;
-                const q = userSearch.trim().toLowerCase();
-                if (!q) return true;
-                return (
-                  member.name.toLowerCase().includes(q) ||
-                  member.email.toLowerCase().includes(q) ||
-                  (member.specialty || "").toLowerCase().includes(q)
-                );
-              })
-              .map((member) => (
-              <div
-                key={member.uid}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-col)] bg-[var(--card-muted)]/40 p-3.5"
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (!newStaffName.trim() || !newStaffEmail.trim() || newStaffTempPwd.length < 8) {
+                    setStaffError("Provide name, valid email, and temporary password (8+ chars).");
+                    return;
+                  }
+                  setCreatingStaff(true);
+                  setStaffError(null);
+                  setStaffFeedback(null);
+                  setCreatedCreds(null);
+                  try {
+                    const res = await createUserAccountByAdmin({
+                      name: newStaffName,
+                      email: newStaffEmail,
+                      role: newUserRole,
+                      specialty: newStaffSpec,
+                      phone: newUserPhone,
+                      tempPassword: newStaffTempPwd,
+                      sendSetupEmail: sendSetupLink,
+                    });
+                    setCreatedCreds({
+                      name: newStaffName.trim(),
+                      email: res.email,
+                      role: newUserRole,
+                      phone: newUserPhone.trim(),
+                      tempPassword: res.tempPassword,
+                      setupEmailSent: res.setupEmailSent,
+                    });
+                    setStaffFeedback(
+                      `${newUserRole === "staff" ? "Staff" : "Client"} account created for ${newStaffName.trim()}${res.setupEmailSent
+                        ? " and a password setup email link was sent!"
+                        : "!"
+                      }`
+                    );
+                    setNewStaffName("");
+                    setNewStaffEmail("");
+                    setNewStaffSpec("");
+                    setNewUserPhone("");
+                  } catch (err) {
+                    setStaffError(
+                      err instanceof Error ? err.message : "Failed to create account."
+                    );
+                  } finally {
+                    setCreatingStaff(false);
+                  }
+                }}
+                className="mt-4 space-y-3 rounded-xl border border-[var(--border-col)] bg-[var(--card-muted)]/30 p-4"
               >
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedMemberForProjects(member)}
-                      className="truncate text-left text-sm font-semibold hover:text-emerald-600 hover:underline"
-                    >
-                      {member.name}
-                    </button>
-                    <span className="rounded bg-[var(--card)] px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[var(--fg-muted)]">
-                      {member.role}
-                    </span>
-                    {member.role === "staff" && member.specialty ? (
-                      <span className="rounded bg-sky-500/15 px-2 py-0.5 text-[10px] font-semibold text-sky-400">
-                        {member.specialty}
-                      </span>
-                    ) : null}
-                    <span
-                      className={`rounded px-1.5 py-0.5 text-[10px] font-semibold capitalize ${
-                        member.availability === "in_call"
-                          ? "bg-amber-500/15 text-amber-500"
-                          : member.availability === "busy"
-                          ? "bg-red-500/15 text-red-400"
-                          : "bg-emerald-500/10 text-emerald-400"
-                      }`}
-                    >
-                      {(member.availability || "available").replace("_", " ")}
-                    </span>
-                  </div>
-                  <p className="truncate text-xs text-[var(--fg-muted)]">
-                    {member.email} {member.specialty ? `• ${member.specialty}` : ""}
-                    {member.dateOfBirth ? ` • DOB: ${member.dateOfBirth}` : ""}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  {member.role === "staff" && !isDemoMode ? (
-                    <button
-                      type="button"
-                      title="Send password setup/reset link to staff email"
-                      onClick={async () => {
-                        setStaffError(null);
-                        try {
-                          await sendStaffPasswordSetupEmail(member.email);
-                          setStaffFeedback(`Password setup email sent to ${member.email}.`);
-                        } catch (err) {
-                          setStaffError(
-                            err instanceof Error ? err.message : "Could not send setup link."
-                          );
-                        }
-                      }}
-                      className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-[var(--border-col)] bg-[var(--card)] px-2.5 text-xs font-medium hover:border-[var(--brand)]"
-                    >
-                      <Mail className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
-                      Send Link
-                    </button>
-                  ) : null}
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
                   <select
-                    aria-label={`Role for ${member.name}`}
-                    value={member.role}
-                    onChange={(e) =>
-                      void updateUserRole({
-                        uid: member.uid,
-                        role: e.target.value as UserRole,
-                      })
-                    }
-                    className="aron-select !min-h-[40px] !w-auto text-xs font-semibold"
+                    aria-label="New account role"
+                    value={newUserRole}
+                    onChange={(e) => setNewUserRole(e.target.value as "client" | "staff")}
+                    className="aron-select !min-h-[42px] text-xs font-semibold"
                   >
-                    <option value="client">Client</option>
-                    <option value="staff">Staff</option>
-                    <option value="admin">Admin</option>
+                    <option value="client">Role: Client</option>
+                    <option value="staff">Role: Staff</option>
                   </select>
-                  {member.uid !== user.uid ? (
+                  <input
+                    type="text"
+                    required
+                    aria-label="New user name"
+                    placeholder="Full Name"
+                    value={newStaffName}
+                    onChange={(e) => setNewStaffName(e.target.value)}
+                    className="aron-input !min-h-[42px] text-xs"
+                  />
+                  <input
+                    type="text"
+                    required
+                    minLength={3}
+                    aria-label="New user email or username"
+                    placeholder="Email or Username (e.g. rahul_dev)"
+                    value={newStaffEmail}
+                    onChange={(e) => setNewStaffEmail(e.target.value)}
+                    className="aron-input !min-h-[42px] text-xs"
+                  />
+                  <input
+                    type="text"
+                    required={newUserRole === "staff"}
+                    list={newUserRole === "staff" ? "staff-specialties" : undefined}
+                    aria-label={
+                      newUserRole === "staff"
+                        ? "Staff speciality"
+                        : "Phone or WhatsApp number (optional)"
+                    }
+                    placeholder={
+                      newUserRole === "staff"
+                        ? "Speciality (e.g. Software Dev, Hardware Eng)"
+                        : "WhatsApp / Phone (with country code)"
+                    }
+                    value={newUserRole === "staff" ? newStaffSpec : newUserPhone}
+                    onChange={(e) =>
+                      newUserRole === "staff"
+                        ? setNewStaffSpec(e.target.value)
+                        : setNewUserPhone(e.target.value)
+                    }
+                    className="aron-input !min-h-[42px] text-xs"
+                  />
+                  <datalist id="staff-specialties">
+                    <option value="Hardware Engineering" />
+                    <option value="Software Dev" />
+                    <option value="PCB Layout & Routing" />
+                    <option value="Firmware & Embedded" />
+                    <option value="QC & Testing" />
+                    <option value="DFM & Fabrication" />
+                  </datalist>
+                  <div className="flex gap-1.5">
+                    <input
+                      type="text"
+                      required
+                      minLength={8}
+                      aria-label="Temporary password"
+                      placeholder="Temp password (8+ chars)"
+                      value={newStaffTempPwd}
+                      onChange={(e) => setNewStaffTempPwd(e.target.value)}
+                      className="aron-input !min-h-[42px] flex-1 font-mono text-xs"
+                    />
                     <button
                       type="button"
-                      title={`Delete ${member.name}`}
-                      aria-label={`Delete ${member.name}`}
-                      onClick={async () => {
-                        if (
-                          typeof window !== "undefined" &&
-                          !window.confirm(
-                            `Remove ${member.name} (${member.role}) from TraceSync?`
-                          )
-                        ) {
-                          return;
-                        }
-                        setStaffError(null);
-                        try {
-                          await deleteUserAccountByAdmin(member.uid);
-                          setStaffFeedback(`Removed ${member.name} (${member.role}).`);
-                        } catch (err) {
-                          setStaffError(
-                            err instanceof Error ? err.message : "Could not delete user."
-                          );
-                        }
+                      title="Generate random temporary password"
+                      onClick={() => {
+                        const rand = Math.random().toString(36).slice(2, 8).toUpperCase();
+                        setNewStaffTempPwd(`Aron#${rand}`);
                       }}
-                      className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-red-500/30 text-red-500 hover:bg-red-500/10"
+                      className="inline-flex min-h-[42px] items-center justify-center rounded-xl border border-[var(--border-col)] bg-[var(--card)] px-2.5 text-xs hover:bg-[var(--card-muted)]"
                     >
-                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
-                  ) : null}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-[var(--fg-muted)]">
+                    <input
+                      type="checkbox"
+                      checked={sendSetupLink}
+                      onChange={(e) => setSendSetupLink(e.target.checked)}
+                    />
+                    <span>Also email password-setup link via Firebase Auth (free)</span>
+                  </label>
+
+                  <button
+                    type="submit"
+                    disabled={creatingStaff}
+                    className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                  >
+                    <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                    {creatingStaff
+                      ? "Creating..."
+                      : newUserRole === "staff"
+                        ? "Create Staff Account"
+                        : "Create Client Account"}
+                  </button>
+                </div>
+
+                {staffError ? (
+                  <p role="alert" className="text-xs text-red-500">
+                    {staffError}
+                  </p>
+                ) : null}
+
+                {staffFeedback ? (
+                  <p role="status" className="text-xs font-medium text-emerald-500">
+                    {staffFeedback}
+                  </p>
+                ) : null}
+
+                {createdCreds ? (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs">
+                    <div>
+                      <p className="font-semibold text-emerald-600">
+                        Share these temporary credentials with {createdCreds.name} ({createdCreds.role}) — they will be prompted to set a new password on first login:
+                      </p>
+                      <p className="mt-1 font-mono">
+                        Email: {createdCreds.email} | Temp Password: {createdCreds.tempPassword}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const loginUrl = window.location.href.replace(/\/admin\/?$/, "/auth");
+                          const msg = `Welcome to TraceSync!\nLogin URL: ${loginUrl}\nEmail: ${createdCreds.email}\nTemporary Password: ${createdCreds.tempPassword}\n(You will be asked to change this password on your first sign-in.)`;
+                          void navigator.clipboard?.writeText(msg);
+                          setStaffFeedback("Copied login credentials to clipboard!");
+                        }}
+                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[var(--border-col)] bg-[var(--card)] px-3 font-semibold hover:bg-[var(--card-muted)]"
+                      >
+                        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                        Copy
+                      </button>
+                      <a
+                        href={(() => {
+                          const loginUrl =
+                            typeof window !== "undefined"
+                              ? window.location.href.replace(/\/admin\/?$/, "/auth")
+                              : "https://emmibot123.github.io/clientportal/auth/";
+                          const msg = `Welcome to TraceSync!\nLogin URL: ${loginUrl}\nEmail: ${createdCreds.email}\nTemporary Password: ${createdCreds.tempPassword}\n(You will be asked to change this password on your first sign-in.)`;
+                          const digits = (createdCreds.phone || "").replace(/[^0-9]/g, "");
+                          return digits
+                            ? `https://wa.me/${digits}?text=${encodeURIComponent(msg)}`
+                            : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+                        })()}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-emerald-600 px-3 font-semibold text-white hover:bg-emerald-700"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                        Share on WhatsApp
+                      </a>
+                    </div>
+                  </div>
+                ) : null}
+              </form>
+
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
+                <input
+                  type="search"
+                  value={userSearch}
+                  onChange={(e) => setUserSearch(e.target.value)}
+                  placeholder="Search users by name or email..."
+                  className="aron-input !min-h-[38px] max-w-xs text-xs"
+                />
+                <div className="flex items-center gap-1.5">
+                  {(["all", "client", "staff", "admin"] as const).map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      onClick={() => setUserRoleFilter(r)}
+                      className={`rounded-md border px-2.5 py-1 text-xs font-medium capitalize ${userRoleFilter === r
+                          ? "border-emerald-500 bg-emerald-500/15 text-emerald-600"
+                          : "border-[var(--border-col)] bg-[var(--card)] text-[var(--fg-muted)]"
+                        }`}
+                    >
+                      {r}
+                    </button>
+                  ))}
                 </div>
               </div>
-            ))}
-          </div>
-        </section>
+
+              <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+                {allUsers
+                  .filter((member) => {
+                    if (userRoleFilter !== "all" && member.role !== userRoleFilter) return false;
+                    const q = userSearch.trim().toLowerCase();
+                    if (!q) return true;
+                    return (
+                      member.name.toLowerCase().includes(q) ||
+                      member.email.toLowerCase().includes(q) ||
+                      (member.specialty || "").toLowerCase().includes(q)
+                    );
+                  })
+                  .map((member) => (
+                    <div
+                      key={member.uid}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-col)] bg-[var(--card-muted)]/40 p-3.5"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedMemberForProjects(member)}
+                            className="truncate text-left text-sm font-semibold hover:text-emerald-600 hover:underline"
+                          >
+                            {member.name}
+                          </button>
+                          <span className="rounded bg-[var(--card)] px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[var(--fg-muted)]">
+                            {member.role}
+                          </span>
+                          {member.role === "staff" && member.specialty ? (
+                            <span className="rounded bg-sky-500/15 px-2 py-0.5 text-[10px] font-semibold text-sky-400">
+                              {member.specialty}
+                            </span>
+                          ) : null}
+                          <span
+                            className={`rounded px-1.5 py-0.5 text-[10px] font-semibold capitalize ${member.availability === "in_call"
+                                ? "bg-amber-500/15 text-amber-500"
+                                : member.availability === "busy"
+                                  ? "bg-red-500/15 text-red-400"
+                                  : "bg-emerald-500/10 text-emerald-400"
+                              }`}
+                          >
+                            {(member.availability || "available").replace("_", " ")}
+                          </span>
+                        </div>
+                        <p className="truncate text-xs text-[var(--fg-muted)]">
+                          {member.username ? `@${member.username}` : member.email} {member.specialty ? `• ${member.specialty}` : ""}
+                          {member.dateOfBirth ? ` • DOB: ${member.dateOfBirth}` : ""}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {member.role === "staff" && !isDemoMode ? (
+                          <button
+                            type="button"
+                            title="Send password setup/reset link to staff email"
+                            onClick={async () => {
+                              setStaffError(null);
+                              try {
+                                await sendStaffPasswordSetupEmail(member.email);
+                                setStaffFeedback(`Password setup email sent to ${member.email}.`);
+                              } catch (err) {
+                                setStaffError(
+                                  err instanceof Error ? err.message : "Could not send setup link."
+                                );
+                              }
+                            }}
+                            className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-[var(--border-col)] bg-[var(--card)] px-2.5 text-xs font-medium hover:border-[var(--brand)]"
+                          >
+                            <Mail className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
+                            Send Link
+                          </button>
+                        ) : null}
+                        <select
+                          aria-label={`Role for ${member.name}`}
+                          value={member.role}
+                          onChange={(e) =>
+                            void updateUserRole({
+                              uid: member.uid,
+                              role: e.target.value as UserRole,
+                            })
+                          }
+                          className="aron-select !min-h-[40px] !w-auto text-xs font-semibold"
+                        >
+                          <option value="client">Client</option>
+                          <option value="staff">Staff</option>
+                          <option value="admin">Admin</option>
+                        </select>
+                        {member.uid !== user.uid ? (
+                          <button
+                            type="button"
+                            title={`Delete ${member.name}`}
+                            aria-label={`Delete ${member.name}`}
+                            onClick={async () => {
+                              if (
+                                typeof window !== "undefined" &&
+                                !window.confirm(
+                                  `Remove ${member.name} (${member.role}) from TraceSync?`
+                                )
+                              ) {
+                                return;
+                              }
+                              setStaffError(null);
+                              try {
+                                await deleteUserAccountByAdmin(member.uid);
+                                setStaffFeedback(`Removed ${member.name} (${member.role}).`);
+                              } catch (err) {
+                                setStaffError(
+                                  err instanceof Error ? err.message : "Could not delete user."
+                                );
+                              }
+                            }}
+                            className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-red-500/30 text-red-500 hover:bg-red-500/10"
+                          >
+                            <Trash2 className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                        ) : null}
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            </section>
           </div>
         ) : null}
 
         {adminTab === "activity" ? (
-        <section className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-base font-bold">Audit Log &amp; Global Activity Feed</h2>
-              <p className="text-xs text-[var(--fg-muted)]">
-                Chronological feed of stage transitions, engineer assignments, quotes, and system alerts.
-              </p>
+          <section className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-bold">Audit Log &amp; Global Activity Feed</h2>
+                <p className="text-xs text-[var(--fg-muted)]">
+                  Chronological feed of stage transitions, engineer assignments, quotes, and system alerts.
+                </p>
+              </div>
+              <input
+                type="search"
+                value={auditFilter}
+                onChange={(e) => setAuditFilter(e.target.value)}
+                placeholder="Filter activity..."
+                className="aron-input !min-h-[38px] max-w-xs text-xs"
+              />
             </div>
-            <input
-              type="search"
-              value={auditFilter}
-              onChange={(e) => setAuditFilter(e.target.value)}
-              placeholder="Filter activity..."
-              className="aron-input !min-h-[38px] max-w-xs text-xs"
-            />
-          </div>
 
-          <ul className="mt-4 max-h-80 space-y-2 overflow-y-auto pr-1">
-            {(() => {
-              const q = auditFilter.trim().toLowerCase();
-              const stageEvents = projects.flatMap((p) =>
-                (p.stageHistory || []).map((h, idx) => ({
-                  id: `st-${p.id}-${idx}-${h.updatedAt}`,
-                  title: `${p.title} → ${h.stage}`,
-                  detail: `${h.note} (by ${h.updatedBy})`,
-                  ts: h.updatedAt,
-                  badge: "Stage",
-                }))
-              );
-              const notifEvents = notifications.map((n) => ({
-                id: `nt-${n.id}`,
-                title: n.title,
-                detail: n.body,
-                ts: n.createdAt,
-                badge: n.type.replace("_", " "),
-              }));
-              const feed = [...stageEvents, ...notifEvents]
-                .filter((ev) =>
-                  !q
-                    ? true
-                    : ev.title.toLowerCase().includes(q) ||
+            <ul className="mt-4 max-h-80 space-y-2 overflow-y-auto pr-1">
+              {(() => {
+                const q = auditFilter.trim().toLowerCase();
+                const stageEvents = projects.flatMap((p) =>
+                  (p.stageHistory || []).map((h, idx) => ({
+                    id: `st-${p.id}-${idx}-${h.updatedAt}`,
+                    title: `${p.title} → ${h.stage}`,
+                    detail: `${h.note} (by ${h.updatedBy})`,
+                    ts: h.updatedAt,
+                    badge: "Stage",
+                  }))
+                );
+                const notifEvents = notifications.map((n) => ({
+                  id: `nt-${n.id}`,
+                  title: n.title,
+                  detail: n.body,
+                  ts: n.createdAt,
+                  badge: n.type.replace("_", " "),
+                }));
+                const feed = [...stageEvents, ...notifEvents]
+                  .filter((ev) =>
+                    !q
+                      ? true
+                      : ev.title.toLowerCase().includes(q) ||
                       ev.detail.toLowerCase().includes(q) ||
                       ev.badge.toLowerCase().includes(q)
-                )
-                .sort((a, b) => b.ts - a.ts)
-                .slice(0, 40);
+                  )
+                  .sort((a, b) => b.ts - a.ts)
+                  .slice(0, 40);
 
-              if (feed.length === 0) {
-                return (
-                  <li className="rounded-xl border border-dashed border-[var(--border-col)] p-6 text-center text-xs text-[var(--fg-muted)]">
-                    No matching activity events yet.
-                  </li>
-                );
-              }
+                if (feed.length === 0) {
+                  return (
+                    <li className="rounded-xl border border-dashed border-[var(--border-col)] p-6 text-center text-xs text-[var(--fg-muted)]">
+                      No matching activity events yet.
+                    </li>
+                  );
+                }
 
-              return feed.map((ev) => (
-                <li
-                  key={ev.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-col)] bg-[var(--card-muted)]/30 px-3.5 py-2.5 text-xs"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold uppercase text-emerald-500">
-                        {ev.badge}
-                      </span>
-                      <span className="font-semibold">{ev.title}</span>
+                return feed.map((ev) => (
+                  <li
+                    key={ev.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-col)] bg-[var(--card-muted)]/30 px-3.5 py-2.5 text-xs"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold uppercase text-emerald-500">
+                          {ev.badge}
+                        </span>
+                        <span className="font-semibold">{ev.title}</span>
+                      </div>
+                      <p className="mt-0.5 truncate text-[var(--fg-muted)]">{ev.detail}</p>
                     </div>
-                    <p className="mt-0.5 truncate text-[var(--fg-muted)]">{ev.detail}</p>
-                  </div>
-                  <span className="shrink-0 font-mono text-[11px] text-[var(--fg-muted)]">
-                    {new Date(ev.ts).toLocaleString()}
-                  </span>
-                </li>
-              ));
-            })()}
-          </ul>
-        </section>
+                    <span className="shrink-0 font-mono text-[11px] text-[var(--fg-muted)]">
+                      {new Date(ev.ts).toLocaleString()}
+                    </span>
+                  </li>
+                ));
+              })()}
+            </ul>
+          </section>
         ) : null}
       </main>
 
@@ -1223,9 +1228,8 @@ export default function AdminDashboardPage() {
         title={inspectProject?.title || "Project Details"}
         subtitle={
           inspectProject
-            ? `Client: ${inspectProject.clientName} • Assigned: ${
-                inspectProject.assignedStaffName || "Unassigned"
-              }`
+            ? `Client: ${inspectProject.clientName} • Assigned: ${inspectProject.assignedStaffName || "Unassigned"
+            }`
             : undefined
         }
         maxWidthClass="w-full max-w-4xl"
@@ -1249,11 +1253,10 @@ export default function AdminDashboardPage() {
                   key={tab.id}
                   type="button"
                   onClick={() => setInspectTab(tab.id)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                    inspectTab === tab.id
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${inspectTab === tab.id
                       ? "bg-emerald-600 text-white shadow-xs"
                       : "text-[var(--fg-muted)] hover:bg-[var(--card)] hover:text-[var(--fg)]"
-                  }`}
+                    }`}
                 >
                   {tab.label}
                 </button>
@@ -1438,72 +1441,72 @@ export default function AdminDashboardPage() {
             ) : null}
 
             {(inspectTab === "all" || inspectTab === "details") ? (
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                if (!user) return;
-                setSavingQuote(true);
-                try {
-                  const amt = Math.max(0, Number(quoteAmount) || 0);
-                  const days = Math.max(1, Number(quoteDays) || 7);
-                  await updateProjectQuote({
-                    project: inspectProject,
-                    quotedAmount: amt,
-                    currency: quoteCurrency,
-                    estimatedDays: days,
-                    adminName: user.name,
-                  });
-                  setInspectProject({
-                    ...inspectProject,
-                    quotedAmount: amt,
-                    currency: quoteCurrency,
-                    estimatedDays: days,
-                  });
-                } finally {
-                  setSavingQuote(false);
-                }
-              }}
-              className="grid grid-cols-1 gap-2.5 rounded-xl border border-[var(--border-col)] bg-[var(--card-muted)]/35 p-3.5 sm:grid-cols-4"
-            >
-              <input
-                type="number"
-                min={0}
-                required
-                aria-label="Quoted amount"
-                placeholder="Quote Amount"
-                value={quoteAmount}
-                onChange={(e) => setQuoteAmount(e.target.value)}
-                className="aron-input !min-h-[40px] text-xs"
-              />
-              <select
-                aria-label="Currency"
-                value={quoteCurrency}
-                onChange={(e) => setQuoteCurrency(e.target.value)}
-                className="aron-select !min-h-[40px] text-xs"
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (!user) return;
+                  setSavingQuote(true);
+                  try {
+                    const amt = Math.max(0, Number(quoteAmount) || 0);
+                    const days = Math.max(1, Number(quoteDays) || 7);
+                    await updateProjectQuote({
+                      project: inspectProject,
+                      quotedAmount: amt,
+                      currency: quoteCurrency,
+                      estimatedDays: days,
+                      adminName: user.name,
+                    });
+                    setInspectProject({
+                      ...inspectProject,
+                      quotedAmount: amt,
+                      currency: quoteCurrency,
+                      estimatedDays: days,
+                    });
+                  } finally {
+                    setSavingQuote(false);
+                  }
+                }}
+                className="grid grid-cols-1 gap-2.5 rounded-xl border border-[var(--border-col)] bg-[var(--card-muted)]/35 p-3.5 sm:grid-cols-4"
               >
-                <option value="INR">INR (₹)</option>
-                <option value="USD">USD ($)</option>
-                <option value="EUR">EUR (€)</option>
-              </select>
-              <input
-                type="number"
-                min={1}
-                max={365}
-                required
-                aria-label="Estimated days"
-                placeholder="ETA Days"
-                value={quoteDays}
-                onChange={(e) => setQuoteDays(e.target.value)}
-                className="aron-input !min-h-[40px] text-xs"
-              />
-              <button
-                type="submit"
-                disabled={savingQuote}
-                className="min-h-[40px] rounded-xl bg-sky-600 px-3 text-xs font-semibold text-white hover:bg-sky-700 disabled:opacity-60"
-              >
-                {savingQuote ? "Saving..." : "Set Quote & ETA"}
-              </button>
-            </form>
+                <input
+                  type="number"
+                  min={0}
+                  required
+                  aria-label="Quoted amount"
+                  placeholder="Quote Amount"
+                  value={quoteAmount}
+                  onChange={(e) => setQuoteAmount(e.target.value)}
+                  className="aron-input !min-h-[40px] text-xs"
+                />
+                <select
+                  aria-label="Currency"
+                  value={quoteCurrency}
+                  onChange={(e) => setQuoteCurrency(e.target.value)}
+                  className="aron-select !min-h-[40px] text-xs"
+                >
+                  <option value="INR">INR (₹)</option>
+                  <option value="USD">USD ($)</option>
+                  <option value="EUR">EUR (€)</option>
+                </select>
+                <input
+                  type="number"
+                  min={1}
+                  max={365}
+                  required
+                  aria-label="Estimated days"
+                  placeholder="ETA Days"
+                  value={quoteDays}
+                  onChange={(e) => setQuoteDays(e.target.value)}
+                  className="aron-input !min-h-[40px] text-xs"
+                />
+                <button
+                  type="submit"
+                  disabled={savingQuote}
+                  className="min-h-[40px] rounded-xl bg-sky-600 px-3 text-xs font-semibold text-white hover:bg-sky-700 disabled:opacity-60"
+                >
+                  {savingQuote ? "Saving..." : "Set Quote & ETA"}
+                </button>
+              </form>
             ) : null}
 
             {(inspectTab === "all" || inspectTab === "stages") ? (
@@ -1683,18 +1686,28 @@ export default function AdminDashboardPage() {
                 title: npTitle,
                 description: npDesc,
                 pcbSpecs: {
-                  layers: npLayers,
-                  dimensionsMm: npDim.trim() || "100x80",
+                  layers: npVisibleSpecs.layers ? npLayers : "Custom",
+                  dimensionsMm: npVisibleSpecs.dimensions
+                    ? npDim.trim() || "100x80"
+                    : "N/A",
                   thicknessMm: "1.6 mm",
                   surfaceFinish: "ENIG (Gold)",
                   solderMask: "Aron Emerald Green",
-                  quantity: Math.max(1, Number(npQty) || 10),
-                  urgency: npUrgency,
+                  quantity: npVisibleSpecs.quantity
+                    ? Math.max(1, Number(npQty) || 10)
+                    : 1,
+                  urgency: npVisibleSpecs.urgency ? npUrgency : "Standard",
                 },
+                customFields: npCustomFields,
               });
               setNpTitle("");
               setNpDesc("");
+              setNpCustomFields([]);
               setShowNewProjModal(false);
+            } catch (err) {
+              setStaffError(
+                err instanceof Error ? err.message : "Failed to create project."
+              );
             } finally {
               setCreatingProj(false);
             }
@@ -1761,37 +1774,141 @@ export default function AdminDashboardPage() {
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <input
-              type="text"
-              value={npLayers}
-              onChange={(e) => setNpLayers(e.target.value)}
-              placeholder="Layers"
-              className="aron-input text-xs"
-            />
-            <input
-              type="text"
-              value={npDim}
-              onChange={(e) => setNpDim(e.target.value)}
-              placeholder="Size (mm)"
-              className="aron-input text-xs"
-            />
-            <input
-              type="number"
-              min={1}
-              value={npQty}
-              onChange={(e) => setNpQty(e.target.value)}
-              placeholder="Qty"
-              className="aron-input text-xs"
-            />
-            <select
-              value={npUrgency}
-              onChange={(e) => setNpUrgency(e.target.value as "Standard" | "Express")}
-              className="aron-select text-xs"
-            >
-              <option value="Standard">Standard</option>
-              <option value="Express">Express</option>
-            </select>
+          <div className="space-y-2 rounded-xl border border-[var(--border-col)] bg-[var(--card-muted)]/30 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold">Project Fields</span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    ["layers", "Layers"],
+                    ["dimensions", "Size"],
+                    ["quantity", "Qty"],
+                    ["urgency", "Urgency"],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() =>
+                      setNpVisibleSpecs((prev) => ({
+                        ...prev,
+                        [key]: !prev[key],
+                      }))
+                    }
+                    className={`rounded-md px-2 py-0.5 text-[11px] font-medium transition ${
+                      npVisibleSpecs[key]
+                        ? "bg-emerald-500/15 text-emerald-500 border border-emerald-500/30"
+                        : "border border-[var(--border-col)] text-[var(--fg-muted)] line-through"
+                    }`}
+                  >
+                    {npVisibleSpecs[key] ? `✓ ${label}` : `+ ${label}`}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() =>
+                    setNpCustomFields((prev) => [
+                      ...prev,
+                      { label: "", value: "" },
+                    ])
+                  }
+                  className="inline-flex items-center gap-1 rounded-md border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-500 hover:bg-emerald-500/20"
+                >
+                  <Plus className="h-3 w-3" aria-hidden="true" />
+                  Add Field
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {npVisibleSpecs.layers ? (
+                <input
+                  type="text"
+                  value={npLayers}
+                  onChange={(e) => setNpLayers(e.target.value)}
+                  placeholder="Layers"
+                  className="aron-input !min-h-[38px] text-xs"
+                />
+              ) : null}
+              {npVisibleSpecs.dimensions ? (
+                <input
+                  type="text"
+                  value={npDim}
+                  onChange={(e) => setNpDim(e.target.value)}
+                  placeholder="Size (mm)"
+                  className="aron-input !min-h-[38px] text-xs"
+                />
+              ) : null}
+              {npVisibleSpecs.quantity ? (
+                <input
+                  type="number"
+                  min={1}
+                  value={npQty}
+                  onChange={(e) => setNpQty(e.target.value)}
+                  placeholder="Qty"
+                  className="aron-input !min-h-[38px] text-xs"
+                />
+              ) : null}
+              {npVisibleSpecs.urgency ? (
+                <select
+                  value={npUrgency}
+                  onChange={(e) =>
+                    setNpUrgency(e.target.value as "Standard" | "Express")
+                  }
+                  className="aron-select !min-h-[38px] text-xs"
+                >
+                  <option value="Standard">Standard</option>
+                  <option value="Express">Express</option>
+                </select>
+              ) : null}
+            </div>
+
+            {npCustomFields.length > 0 ? (
+              <div className="space-y-2 pt-1">
+                {npCustomFields.map((cf, idx) => (
+                  <div key={idx} className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={cf.label}
+                      onChange={(e) =>
+                        setNpCustomFields((prev) =>
+                          prev.map((item, i) =>
+                            i === idx ? { ...item, label: e.target.value } : item
+                          )
+                        )
+                      }
+                      placeholder="Field name (e.g. MCU, Voltage)"
+                      className="aron-input !min-h-[36px] flex-1 text-xs"
+                    />
+                    <input
+                      type="text"
+                      value={cf.value}
+                      onChange={(e) =>
+                        setNpCustomFields((prev) =>
+                          prev.map((item, i) =>
+                            i === idx ? { ...item, value: e.target.value } : item
+                          )
+                        )
+                      }
+                      placeholder="Value"
+                      className="aron-input !min-h-[36px] flex-1 text-xs"
+                    />
+                    <button
+                      type="button"
+                      title="Remove field"
+                      onClick={() =>
+                        setNpCustomFields((prev) =>
+                          prev.filter((_, i) => i !== idx)
+                        )
+                      }
+                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-red-500/30 text-red-400 hover:bg-red-500/10"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : null}
           </div>
 
           <div className="flex justify-end gap-2 pt-2">

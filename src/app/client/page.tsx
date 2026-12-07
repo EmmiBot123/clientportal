@@ -8,6 +8,7 @@ import {
   Image as ImageIcon,
   MessageSquare,
   Phone,
+  Plus,
   UserCheck,
   Users,
   Video,
@@ -21,6 +22,8 @@ import { DfmChecklistCard } from "@/components/DfmChecklistCard";
 import { GroupCallModal, type OutgoingGroupCallRequest } from "@/components/GroupCallModal";
 import { ImageGalleryModal } from "@/components/ImageGalleryModal";
 import { MeetingScheduler } from "@/components/MeetingScheduler";
+import { ModalDialog } from "@/components/ModalDialog";
+import { PcbRequestForm } from "@/components/PcbRequestForm";
 import { ProjectChat } from "@/components/ProjectChat";
 import { ProjectReportButton } from "@/components/ProjectReportButton";
 import { ShippingTrackerCard } from "@/components/ShippingTrackerCard";
@@ -68,6 +71,7 @@ export default function ClientPortalPage() {
   const [outgoingCall, setOutgoingCall] = useState<OutgoingCallTarget | null>(null);
   const [outgoingGroup, setOutgoingGroup] = useState<OutgoingGroupCallRequest | null>(null);
   const [showTeamCall, setShowTeamCall] = useState(false);
+  const [showNewProject, setShowNewProject] = useState(false);
   const [activeTab, setActiveTab] = useState<"stages" | "dfm" | "photos" | "chat" | "calls">("stages");
 
   useEffect(() => {
@@ -209,10 +213,20 @@ export default function ClientPortalPage() {
 
       <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-5 py-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="text-xl font-semibold sm:text-2xl">Client Portal</h1>
-          <span className="text-xs text-[var(--fg-muted)]">
-            Track project status, stage progress, and engineering updates
-          </span>
+          <div>
+            <h1 className="text-xl font-semibold sm:text-2xl">Client Portal</h1>
+            <span className="text-xs text-[var(--fg-muted)]">
+              Track project status, stage progress, and engineering updates
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowNewProject(true)}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-700"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            New Project
+          </button>
         </div>
 
         <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -428,6 +442,12 @@ export default function ClientPortalPage() {
                           {selectedProject.assignedStaffName || "Pending Admin"}
                         </p>
                       </div>
+                      {(selectedProject.customFields || []).map((cf, idx) => (
+                        <div key={`${cf.label}-${idx}`}>
+                          <span className="text-[var(--fg-muted)]">{cf.label}</span>
+                          <p className="mt-0.5 font-semibold">{cf.value || "—"}</p>
+                        </div>
+                      ))}
                     </div>
 
                     <AttachmentList
@@ -689,6 +709,24 @@ export default function ClientPortalPage() {
           onStartDirectCall={setOutgoingCall}
           onStartGroupCall={setOutgoingGroup}
         />
+      ) : null}
+
+      {user ? (
+        <ModalDialog
+          open={showNewProject}
+          onClose={() => setShowNewProject(false)}
+          title="Submit New Project"
+          subtitle="Provide your project specifications and optional Gerber / schematic files."
+          maxWidthClass="w-full max-w-2xl"
+        >
+          <PcbRequestForm
+            client={user}
+            onSubmitted={(newId) => {
+              setShowNewProject(false);
+              setSelectedId(newId);
+            }}
+          />
+        </ModalDialog>
       ) : null}
     </div>
   );
