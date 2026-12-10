@@ -27,6 +27,8 @@ interface ProjectChatProps {
   currentUser: AppUser;
   messages?: ProjectMessage[];
   onStartCall?: (callType: CallType) => void;
+  fullHeight?: boolean;
+  hideHeader?: boolean;
 }
 
 function formatDayPill(ts: number): string {
@@ -58,6 +60,8 @@ export function ProjectChat({
   currentUser,
   messages: externalMessages,
   onStartCall,
+  fullHeight = false,
+  hideHeader = false,
 }: ProjectChatProps) {
   const [subscribedMessages, setSubscribedMessages] = useState<ProjectMessage[]>([]);
   const [text, setText] = useState("");
@@ -173,8 +177,15 @@ export function ProjectChat({
 
   return (
     <>
-      <div className="flex h-[520px] flex-col overflow-hidden rounded-2xl border border-[var(--border-col)] bg-white shadow-sm">
+      <div
+        className={
+          fullHeight
+            ? "flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-[#F2F4F7]"
+            : "flex h-[520px] flex-col overflow-hidden rounded-2xl border border-[var(--border-col)] bg-white shadow-sm"
+        }
+      >
         {/* Top group header */}
+        {!hideHeader ? (
         <div className="flex items-center justify-between gap-3 border-b border-[var(--border-col)] bg-slate-50 px-4 py-3 text-slate-900">
           <div className="flex min-w-0 items-center gap-3">
             <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-900 text-sm font-bold text-white">
@@ -230,6 +241,7 @@ export function ProjectChat({
             ) : null}
           </div>
         </div>
+        ) : null}
 
         {/* Scrollable group chat canvas */}
         <div
@@ -425,7 +437,9 @@ export function ProjectChat({
         {/* Tactile pill composer */}
         <form
           onSubmit={handleSubmit}
-          className="flex items-center gap-2 border-t border-[var(--border-col)] bg-slate-50 px-3 py-2.5"
+          className={`flex items-center gap-2 border-t border-[var(--border-col)] bg-white px-3 py-2.5 ${
+            fullHeight ? "pb-[calc(env(safe-area-inset-bottom)+10px)]" : "bg-slate-50"
+          }`}
         >
           <input
             ref={fileInputRef}

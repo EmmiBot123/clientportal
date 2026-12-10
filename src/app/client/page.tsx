@@ -4,7 +4,6 @@ import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ArrowLeft,
   CircuitBoard,
   Image as ImageIcon,
   MessageSquare,
@@ -25,6 +24,10 @@ import { ImageGalleryModal } from "@/components/ImageGalleryModal";
 import { MeetingScheduler } from "@/components/MeetingScheduler";
 import { MobileAlertsView } from "@/components/MobileAlertsView";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
+import {
+  MobileProjectDetailShell,
+  type MobileDetailTab,
+} from "@/components/MobileProjectDetailShell";
 import { PcbWorkingOverlay } from "@/components/PcbWorkingOverlay";
 import { WhatsappProjectRow } from "@/components/WhatsappProjectRow";
 import { ProjectChat } from "@/components/ProjectChat";
@@ -84,6 +87,15 @@ export default function ClientPortalPage() {
   const [layoutNotice, setLayoutNotice] = useState<string | null>(null);
   const [mobileTab, setMobileTab] = useState<"projects" | "alerts">("projects");
   const [mobileShowDetail, setMobileShowDetail] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 1023px)");
+    const sync = () => setIsMobile(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
 
   useEffect(() => {
     if (isDemoMode || loading) return;
@@ -308,58 +320,43 @@ export default function ClientPortalPage() {
             </div>
           </aside>
 
-          <section
-            className={`aron-scroll min-w-0 flex-1 lg:overflow-y-auto lg:bg-[#F7F9FB] lg:p-6 ${!mobileShowDetail ? "hidden lg:block" : ""
-              }`}
+          <ResponsiveClientDetailShell
+            isMobile={isMobile}
+            mobileOpen={Boolean(mobileShowDetail && selectedProject)}
+            title={selectedProject?.title || "Project Details"}
+            onBack={() => setMobileShowDetail(false)}
+            tabs={
+              selectedProject
+                ? [
+                    { id: "chat", label: "Chat" },
+                    { id: "stages", label: "Stages" },
+                    { id: "calls", label: "Calls" },
+                    { id: "photos", label: "Gerber" },
+                    ...(selectedProject.showDfmAndShipping
+                      ? [{ id: "dfm", label: "DFM & Ship" }]
+                      : []),
+                  ]
+                : []
+            }
+            activeTab={
+              selectedProject && activeTab === "dfm" && !selectedProject.showDfmAndShipping
+                ? "chat"
+                : activeTab
+            }
+            onTabChange={(id) =>
+              setActiveTab(id as "stages" | "dfm" | "photos" | "chat" | "calls")
+            }
+            onCallClick={() => setShowTeamCall(true)}
           >
             {selectedProject ? (
-              <div key={selectedProject.id} className="cred-detail-enter space-y-6">
-                <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-3 py-2.5 shadow-xs lg:hidden">
-                  <button
-                    type="button"
-                    onClick={() => setMobileShowDetail(false)}
-                    className="inline-flex min-w-0 items-center gap-2 text-start text-sm font-extrabold tracking-tight text-slate-900"
-                  >
-                    <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span className="truncate">{selectedProject.title}</span>
-                  </button>
-                  <div className="flex shrink-0 items-center gap-1">
-                    <button
-                      type="button"
-                      disabled={!selectedProject.assignedStaffId}
-                      aria-label="Voice call staff"
-                      onClick={() => {
-                        if (!selectedProject.assignedStaffId) return;
-                        setOutgoingCall({
-                          project: selectedProject,
-                          calleeUid: selectedProject.assignedStaffId,
-                          calleeName: selectedProject.assignedStaffName || "Staff Engineer",
-                          callType: "audio",
-                        });
-                      }}
-                      className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-700 disabled:opacity-40"
-                    >
-                      <Phone className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={!selectedProject.assignedStaffId}
-                      aria-label="Video call staff"
-                      onClick={() => {
-                        if (!selectedProject.assignedStaffId) return;
-                        setOutgoingCall({
-                          project: selectedProject,
-                          calleeUid: selectedProject.assignedStaffId,
-                          calleeName: selectedProject.assignedStaffName || "Staff Engineer",
-                          callType: "video",
-                        });
-                      }}
-                      className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-600 text-white disabled:opacity-40"
-                    >
-                      <Video className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  </div>
-                </div>
+              <div
+                key={selectedProject.id}
+                className={
+                  isMobile && activeTab === "chat"
+                    ? "flex min-h-0 flex-1 flex-col"
+                    : "cred-detail-enter space-y-6"
+                }
+              >
                 <div className="cred-card hidden p-6 lg:block">
                   <div className="flex flex-wrap items-start justify-between gap-4">
                     <div>
@@ -471,7 +468,7 @@ export default function ClientPortalPage() {
 
                 <nav
                   aria-label="Project sections"
-                  className="cred-tab-bar"
+                  className="cred-tab-bar hidden lg:flex"
                 >
                   {(
                     [
@@ -740,15 +737,13 @@ export default function ClientPortalPage() {
                 ) : null}
 
                 {activeTab === "chat" ? (
-                  <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-5">
-                    <h3 className="mb-3 flex items-center gap-2 text-base font-bold">
-                      <MessageSquare className="h-4 w-4 text-emerald-600" aria-hidden="true" />
-                      Group Chat (Client, Admin &amp; Staff)
-                    </h3>
+                  isMobile ? (
                     <ProjectChat
                       project={selectedProject}
                       currentUser={user}
                       messages={messages}
+                      fullHeight
+                      hideHeader
                       onStartCall={(callType) => {
                         if (!selectedProject.assignedStaffId) return;
                         setOutgoingCall({
@@ -760,7 +755,29 @@ export default function ClientPortalPage() {
                         });
                       }}
                     />
-                  </div>
+                  ) : (
+                    <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-5">
+                      <h3 className="mb-3 flex items-center gap-2 text-base font-bold">
+                        <MessageSquare className="h-4 w-4 text-emerald-600" aria-hidden="true" />
+                        Group Chat (Client, Admin &amp; Staff)
+                      </h3>
+                      <ProjectChat
+                        project={selectedProject}
+                        currentUser={user}
+                        messages={messages}
+                        onStartCall={(callType) => {
+                          if (!selectedProject.assignedStaffId) return;
+                          setOutgoingCall({
+                            project: selectedProject,
+                            calleeUid: selectedProject.assignedStaffId,
+                            calleeName:
+                              selectedProject.assignedStaffName || "Staff Engineer",
+                            callType,
+                          });
+                        }}
+                      />
+                    </div>
+                  )
                 ) : null}
               </div>
             ) : (
@@ -768,7 +785,7 @@ export default function ClientPortalPage() {
                 Select a project from the left to view its live status.
               </div>
             )}
-          </section>
+          </ResponsiveClientDetailShell>
         </div>
       </main>
 
@@ -820,5 +837,49 @@ export default function ClientPortalPage() {
         }}
       />
     </div>
+  );
+}
+
+function ResponsiveClientDetailShell({
+  isMobile,
+  mobileOpen,
+  title,
+  onBack,
+  tabs,
+  activeTab,
+  onTabChange,
+  onCallClick,
+  children,
+}: {
+  isMobile: boolean;
+  mobileOpen: boolean;
+  title: string;
+  onBack: () => void;
+  tabs: MobileDetailTab[];
+  activeTab: string;
+  onTabChange: (tabId: string) => void;
+  onCallClick?: () => void;
+  children: React.ReactNode;
+}) {
+  if (isMobile) {
+    if (!mobileOpen) return null;
+    return (
+      <MobileProjectDetailShell
+        title={title}
+        onBack={onBack}
+        tabs={tabs}
+        activeTab={activeTab}
+        onTabChange={onTabChange}
+        onCallClick={onCallClick}
+      >
+        {children}
+      </MobileProjectDetailShell>
+    );
+  }
+
+  return (
+    <section className="aron-scroll min-w-0 flex-1 lg:overflow-y-auto lg:bg-[#F7F9FB] lg:p-6">
+      {children}
+    </section>
   );
 }

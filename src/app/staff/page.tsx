@@ -4,7 +4,6 @@ import React, { useEffect, useId, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ArrowLeft,
   CheckCircle2,
   ImagePlus,
   Layers,
@@ -28,6 +27,10 @@ import { ImageGalleryModal } from "@/components/ImageGalleryModal";
 import { MeetingScheduler } from "@/components/MeetingScheduler";
 import { MobileAlertsView } from "@/components/MobileAlertsView";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
+import {
+  MobileProjectDetailShell,
+  type MobileDetailTab,
+} from "@/components/MobileProjectDetailShell";
 import { ModalDialog } from "@/components/ModalDialog";
 import { PcbWorkingOverlay } from "@/components/PcbWorkingOverlay";
 import { WhatsappProjectRow } from "@/components/WhatsappProjectRow";
@@ -89,6 +92,15 @@ export default function StaffWorkspacePage() {
   const [activeTab, setActiveTab] = useState<"stage" | "dfm" | "photos" | "chat" | "calls">("chat");
   const [mobileTab, setMobileTab] = useState<"projects" | "alerts">("projects");
   const [mobileShowDetail, setMobileShowDetail] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 1023px)");
+    const sync = () => setIsMobile(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
   const [projectSearch, setProjectSearch] = useState("");
   const [newCustomStage, setNewCustomStage] = useState("");
   const [savingStages, setSavingStages] = useState(false);
@@ -422,54 +434,56 @@ export default function StaffWorkspacePage() {
             </div>
           </aside>
 
-          <section
-            className={`aron-scroll min-w-0 flex-1 lg:overflow-y-auto lg:bg-[#F7F9FB] lg:p-6 ${!mobileShowDetail ? "hidden lg:block" : ""
-              }`}
+          <ResponsiveStaffDetailShell
+            isMobile={isMobile}
+            mobileOpen={Boolean(mobileShowDetail && selectedProject)}
+            title={selectedProject?.title || "Project Details"}
+            onBack={() => setMobileShowDetail(false)}
+            tabs={
+              selectedProject
+                ? [
+                    { id: "chat", label: "Chat" },
+                    { id: "stage", label: "Stages" },
+                    { id: "calls", label: "Calls" },
+                    { id: "photos", label: "Gerber" },
+                    ...(selectedProject.showDfmAndShipping
+                      ? [{ id: "dfm", label: "DFM & Ship" }]
+                      : []),
+                  ]
+                : []
+            }
+            activeTab={
+              selectedProject && activeTab === "dfm" && !selectedProject.showDfmAndShipping
+                ? "chat"
+                : activeTab
+            }
+            onTabChange={(id) =>
+              setActiveTab(id as "stage" | "dfm" | "photos" | "chat" | "calls")
+            }
+            onCallClick={() => setShowTeamCall(true)}
+            canToggleDfm
+            showDfm={Boolean(selectedProject?.showDfmAndShipping)}
+            onToggleDfm={() => {
+              if (!selectedProject) return;
+              const next = !selectedProject.showDfmAndShipping;
+              void toggleDfmAndShipping({
+                projectId: selectedProject.id,
+                show: next,
+              });
+              if (!next && activeTab === "dfm") {
+                setActiveTab("stage");
+              }
+            }}
           >
             {selectedProject ? (
-              <div key={selectedProject.id} className="cred-detail-enter space-y-6">
-                <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-3 py-2.5 shadow-xs lg:hidden">
-                  <button
-                    type="button"
-                    onClick={() => setMobileShowDetail(false)}
-                    className="inline-flex min-w-0 items-center gap-2 text-start text-sm font-extrabold tracking-tight text-slate-900"
-                  >
-                    <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span className="truncate">{selectedProject.title}</span>
-                  </button>
-                  <div className="flex shrink-0 items-center gap-1">
-                    <button
-                      type="button"
-                      aria-label="Voice call client"
-                      onClick={() =>
-                        setOutgoingCall({
-                          project: selectedProject,
-                          calleeUid: selectedProject.clientId,
-                          calleeName: selectedProject.clientName,
-                          callType: "audio",
-                        })
-                      }
-                      className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-700"
-                    >
-                      <Phone className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label="Video call client"
-                      onClick={() =>
-                        setOutgoingCall({
-                          project: selectedProject,
-                          calleeUid: selectedProject.clientId,
-                          calleeName: selectedProject.clientName,
-                          callType: "video",
-                        })
-                      }
-                      className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-600 text-white"
-                    >
-                      <Video className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  </div>
-                </div>
+              <div
+                key={selectedProject.id}
+                className={
+                  isMobile && activeTab === "chat"
+                    ? "flex min-h-0 flex-1 flex-col"
+                    : "cred-detail-enter space-y-6"
+                }
+              >
                 <div className="cred-card hidden p-6 lg:block">
                   <div className="flex flex-wrap items-start justify-between gap-4">
                     <div>
@@ -556,7 +570,7 @@ export default function StaffWorkspacePage() {
 
                 <nav
                   aria-label="Workspace sections"
-                  className="cred-tab-bar"
+                  className="cred-tab-bar hidden lg:flex"
                 >
                   {(
                     [
@@ -956,15 +970,13 @@ export default function StaffWorkspacePage() {
                 ) : null}
 
                 {activeTab === "chat" ? (
-                  <div className="cred-card p-6">
-                    <h3 className="mb-3 flex items-center gap-2 text-base font-bold">
-                      <MessageSquare className="h-4 w-4 text-emerald-600" aria-hidden="true" />
-                      Group Chat (Client, Admin &amp; Staff)
-                    </h3>
+                  isMobile ? (
                     <ProjectChat
                       project={selectedProject}
                       currentUser={user}
                       messages={messages}
+                      fullHeight
+                      hideHeader
                       onStartCall={(callType) =>
                         setOutgoingCall({
                           project: selectedProject,
@@ -974,7 +986,27 @@ export default function StaffWorkspacePage() {
                         })
                       }
                     />
-                  </div>
+                  ) : (
+                    <div className="cred-card p-6">
+                      <h3 className="mb-3 flex items-center gap-2 text-base font-bold">
+                        <MessageSquare className="h-4 w-4 text-emerald-600" aria-hidden="true" />
+                        Group Chat (Client, Admin &amp; Staff)
+                      </h3>
+                      <ProjectChat
+                        project={selectedProject}
+                        currentUser={user}
+                        messages={messages}
+                        onStartCall={(callType) =>
+                          setOutgoingCall({
+                            project: selectedProject,
+                            calleeUid: selectedProject.clientId,
+                            calleeName: selectedProject.clientName,
+                            callType,
+                          })
+                        }
+                      />
+                    </div>
+                  )
                 ) : null}
 
                 {activeTab === "calls" ? (
@@ -1008,7 +1040,7 @@ export default function StaffWorkspacePage() {
                 ) : null}
               </div>
             ) : null}
-          </section>
+          </ResponsiveStaffDetailShell>
         </div>
       </main>
 
@@ -1074,5 +1106,58 @@ export default function StaffWorkspacePage() {
         }}
       />
     </div>
+  );
+}
+
+function ResponsiveStaffDetailShell({
+  isMobile,
+  mobileOpen,
+  title,
+  onBack,
+  tabs,
+  activeTab,
+  onTabChange,
+  onCallClick,
+  canToggleDfm,
+  showDfm,
+  onToggleDfm,
+  children,
+}: {
+  isMobile: boolean;
+  mobileOpen: boolean;
+  title: string;
+  onBack: () => void;
+  tabs: MobileDetailTab[];
+  activeTab: string;
+  onTabChange: (tabId: string) => void;
+  onCallClick?: () => void;
+  canToggleDfm?: boolean;
+  showDfm?: boolean;
+  onToggleDfm?: () => void;
+  children: React.ReactNode;
+}) {
+  if (isMobile) {
+    if (!mobileOpen) return null;
+    return (
+      <MobileProjectDetailShell
+        title={title}
+        onBack={onBack}
+        tabs={tabs}
+        activeTab={activeTab}
+        onTabChange={onTabChange}
+        onCallClick={onCallClick}
+        canToggleDfm={canToggleDfm}
+        showDfm={showDfm}
+        onToggleDfm={onToggleDfm}
+      >
+        {children}
+      </MobileProjectDetailShell>
+    );
+  }
+
+  return (
+    <section className="aron-scroll min-w-0 flex-1 lg:overflow-y-auto lg:bg-[#F7F9FB] lg:p-6">
+      {children}
+    </section>
   );
 }

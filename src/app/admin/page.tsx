@@ -32,6 +32,10 @@ import { ImageGalleryModal } from "@/components/ImageGalleryModal";
 import { MeetingScheduler } from "@/components/MeetingScheduler";
 import { ModalDialog } from "@/components/ModalDialog";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
+import {
+  MobileProjectDetailShell,
+  type MobileDetailTab,
+} from "@/components/MobileProjectDetailShell";
 import { PcbWorkingOverlay } from "@/components/PcbWorkingOverlay";
 import { getStageProgressPercent } from "@/components/StageTimeline";
 import { WhatsappProjectRow } from "@/components/WhatsappProjectRow";
@@ -158,6 +162,15 @@ export default function AdminDashboardPage() {
   const [inspectTab, setInspectTab] = useState<
     "chat" | "stages" | "calls" | "gerber" | "dfm"
   >("chat");
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 1023px)");
+    const sync = () => setIsMobile(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
 
   const openInspectProject = (
     proj: PcbProject,
@@ -1153,8 +1166,9 @@ export default function AdminDashboardPage() {
         </form>
       </ModalDialog>
 
-      <ModalDialog
+      <ResponsiveProjectInspectShell
         open={Boolean(inspectProject)}
+        isMobile={isMobile}
         onClose={() => setInspectProject(null)}
         title={inspectProject?.title || "Project Details"}
         subtitle={
@@ -1163,11 +1177,56 @@ export default function AdminDashboardPage() {
             }`
             : undefined
         }
-        maxWidthClass="w-full max-w-4xl"
+        tabs={
+          inspectProject
+            ? [
+                { id: "chat", label: "Chat" },
+                { id: "stages", label: "Stages" },
+                { id: "calls", label: "Calls" },
+                { id: "gerber", label: "Gerber" },
+                ...(inspectProject.showDfmAndShipping
+                  ? [{ id: "dfm", label: "DFM & Ship" }]
+                  : []),
+              ]
+            : []
+        }
+        activeTab={inspectTab}
+        onTabChange={(id) =>
+          setInspectTab(id as "chat" | "stages" | "calls" | "gerber" | "dfm")
+        }
+        onCallClick={() => setShowTeamCall(true)}
+        canToggleDfm
+        showDfm={Boolean(inspectProject?.showDfmAndShipping)}
+        onToggleDfm={async () => {
+          if (!inspectProject) return;
+          const next = !inspectProject.showDfmAndShipping;
+          await toggleDfmAndShipping({
+            projectId: inspectProject.id,
+            show: next,
+          });
+          setInspectProject({
+            ...inspectProject,
+            showDfmAndShipping: next,
+          });
+        }}
+        onDeleteProject={
+          inspectProject
+            ? async () => {
+                if (
+                  typeof window !== "undefined" &&
+                  !window.confirm(`Delete project "${inspectProject.title}" permanently?`)
+                ) {
+                  return;
+                }
+                await deleteProjectByAdmin(inspectProject.id);
+                setInspectProject(null);
+              }
+            : undefined
+        }
       >
         {inspectProject ? (
-          <div className="space-y-4">
-            <div className="cred-tab-bar flex-nowrap overflow-x-auto">
+          <div className={isMobile && inspectTab === "chat" ? "flex min-h-0 flex-1 flex-col" : "space-y-4"}>
+            <div className="cred-tab-bar hidden flex-nowrap overflow-x-auto lg:flex">
               {(
                 [
                   { id: "chat", label: `Chat (${inspectMessages.length})` },
@@ -1201,6 +1260,8 @@ export default function AdminDashboardPage() {
                 project={inspectProject}
                 currentUser={user}
                 messages={inspectMessages}
+                fullHeight={isMobile}
+                hideHeader={isMobile}
               />
             ) : null}
 
@@ -1515,7 +1576,7 @@ export default function AdminDashboardPage() {
             ) : null}
           </div>
         ) : null}
-      </ModalDialog>
+      </ResponsiveProjectInspectShell>
 
       <ModalDialog
         open={Boolean(selectedMemberForProjects)}
@@ -1959,5 +2020,73 @@ export default function AdminDashboardPage() {
         }}
       />
     </div>
+  );
+}
+
+/**
+ * Renders project inspection as a full-screen Flutter-style detail view on mobile
+ * and as a modal dialog on desktop.
+ */
+function ResponsiveProjectInspectShell({
+  open,
+  isMobile,
+  onClose,
+  title,
+  subtitle,
+  tabs,
+  activeTab,
+  onTabChange,
+  onCallClick,
+  canToggleDfm,
+  showDfm,
+  onToggleDfm,
+  onDeleteProject,
+  children,
+}: {
+  open: boolean;
+  isMobile: boolean;
+  onClose: () => void;
+  title: string;
+  subtitle?: string;
+  tabs: MobileDetailTab[];
+  activeTab: string;
+  onTabChange: (tabId: string) => void;
+  onCallClick?: () => void;
+  canToggleDfm?: boolean;
+  showDfm?: boolean;
+  onToggleDfm?: () => void;
+  onDeleteProject?: () => void;
+  children: React.ReactNode;
+}) {
+  if (isMobile) {
+    if (!open) return null;
+    return (
+      <MobileProjectDetailShell
+        title={title}
+        onBack={onClose}
+        tabs={tabs}
+        activeTab={activeTab}
+        onTabChange={onTabChange}
+        onCallClick={onCallClick}
+        canToggleDfm={canToggleDfm}
+        showDfm={showDfm}
+        onToggleDfm={onToggleDfm}
+        onDeleteProject={onDeleteProject}
+      >
+        {children}
+      </MobileProjectDetailShell>
+    );
+  }
+
+  return (
+    <ModalDialog
+      open={open}
+      onClose={onClose}
+      title={title}
+      subtitle={subtitle}
+      maxWidthClass="w-full max-w-4xl"
+    >
+      {children}
+    </ModalDialog>
   );
 }
