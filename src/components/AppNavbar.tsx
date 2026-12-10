@@ -171,34 +171,58 @@ export function AppNavbar() {
           href={user && !isDemoMode ? getDashboardRoute(user.role) : "/"}
           className="inline-flex items-center gap-2.5 text-sm font-extrabold tracking-tight text-slate-900"
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-900 shadow-sm">
-            <svg
-              viewBox="0 0 32 32"
-              className="h-5 w-5"
-              fill="none"
-              aria-hidden="true"
-            >
-              <path
-                d="M7 9.5H18L23 14.5V22.5"
-                stroke="#ffffff"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <path
-                d="M9 22.5V16.5H15L18 19.5"
-                stroke="#10B981"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <circle cx="7" cy="9.5" r="2.2" fill="#ffffff" />
-              <circle cx="23" cy="22.5" r="2.2" fill="#ffffff" />
-              <circle cx="9" cy="22.5" r="2.4" fill="#10B981" />
-              <circle cx="18" cy="19.5" r="2.4" fill="#10B981" />
-            </svg>
+          {user && !isDemoMode ? (
+            <span className="inline-flex items-center gap-2 lg:hidden">
+              <span className="text-lg font-extrabold tracking-tight text-slate-900">
+                {user.role === "admin"
+                  ? "Admin"
+                  : user.role === "staff"
+                    ? "Staff"
+                    : "Projects"}
+              </span>
+              <span className="rounded-full bg-slate-900 px-2.5 py-0.5 text-[9.5px] font-extrabold uppercase tracking-wider text-white">
+                {user.role === "admin"
+                  ? "CONSOLE"
+                  : user.role === "staff"
+                    ? "DESK"
+                    : "CLIENT"}
+              </span>
+            </span>
+          ) : null}
+          <span
+            className={`items-center gap-2.5 ${
+              user && !isDemoMode ? "hidden lg:inline-flex" : "inline-flex"
+            }`}
+          >
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-900 shadow-sm">
+              <svg
+                viewBox="0 0 32 32"
+                className="h-5 w-5"
+                fill="none"
+                aria-hidden="true"
+              >
+                <path
+                  d="M7 9.5H18L23 14.5V22.5"
+                  stroke="#ffffff"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M9 22.5V16.5H15L18 19.5"
+                  stroke="#10B981"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <circle cx="7" cy="9.5" r="2.2" fill="#ffffff" />
+                <circle cx="23" cy="22.5" r="2.2" fill="#ffffff" />
+                <circle cx="9" cy="22.5" r="2.4" fill="#10B981" />
+                <circle cx="18" cy="19.5" r="2.4" fill="#10B981" />
+              </svg>
+            </span>
+            <span>TraceSync</span>
           </span>
-          <span>TraceSync</span>
         </Link>
 
         {isDemoMode || !user ? (
@@ -266,10 +290,10 @@ export function AppNavbar() {
             target="_blank"
             rel="noopener noreferrer"
             title="Download Android App (.apk)"
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--border-col)] bg-[var(--card)] px-3 text-xs font-semibold transition hover:bg-[var(--card-muted)]"
+            className="hidden min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--border-col)] bg-[var(--card)] px-3 text-xs font-semibold transition hover:bg-[var(--card-muted)] lg:inline-flex"
           >
             <Download className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
-            <span className="hidden sm:inline">Android APK</span>
+            <span>Android APK</span>
           </a>
 
           {user ? (
@@ -370,11 +394,11 @@ export function AppNavbar() {
                       e.target.value as UserAvailability
                     ).catch(() => {})
                   }
-                  className="hidden sm:inline-flex min-h-[40px] rounded-xl border border-[var(--border-col)] bg-[var(--card-muted)] px-2.5 text-xs font-semibold text-[var(--fg)]"
+                  className="inline-flex min-h-[36px] rounded-full border border-slate-200 bg-slate-100/90 px-2.5 text-xs font-bold text-slate-800 lg:min-h-[40px] lg:rounded-xl"
                 >
-                  <option value="available">Available</option>
-                  <option value="in_call">In Call</option>
-                  <option value="busy">Busy</option>
+                  <option value="available">● Ready</option>
+                  <option value="in_call">● In Call</option>
+                  <option value="busy">● Busy</option>
                 </select>
               ) : null}
               <Link

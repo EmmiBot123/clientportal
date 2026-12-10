@@ -324,7 +324,7 @@ export default function AdminDashboardPage() {
       <DemoBanner />
 
       <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-6 pb-24 sm:px-5 lg:py-8 lg:pb-8">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="hidden flex-wrap items-center justify-between gap-4 lg:flex">
           <div>
             <span className="cred-kicker text-emerald-700">Control Tower</span>
             <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
@@ -507,7 +507,7 @@ export default function AdminDashboardPage() {
                     a.click();
                     URL.revokeObjectURL(url);
                   }}
-                  className="cred-btn-secondary !min-h-[40px] !px-3.5 text-xs"
+                  className="cred-btn-secondary hidden !min-h-[40px] !px-3.5 text-xs lg:inline-flex"
                 >
                   <Download className="h-3.5 w-3.5" aria-hidden="true" />
                   Export CSV
@@ -1926,6 +1926,22 @@ export default function AdminDashboardPage() {
         >
           <TeamStandupPanel currentUser={user} projects={projects} />
         </ModalDialog>
+      ) : null}
+
+      {adminTab === "requests" ? (
+        <button
+          type="button"
+          onClick={() => {
+            const firstClient = allUsers.find((u) => u.role === "client");
+            setNpClientUid(firstClient?.uid || "");
+            setNpStaffUid(staffList[0]?.uid || "");
+            setShowNewProjModal(true);
+          }}
+          className="fixed bottom-24 right-4 z-30 inline-flex items-center gap-2 rounded-full bg-slate-900 px-4 py-3 text-xs font-extrabold text-white shadow-xl transition active:scale-95 lg:hidden"
+        >
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          New Project
+        </button>
       ) : null}
 
       <MobileBottomNav
