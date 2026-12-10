@@ -156,12 +156,12 @@ export default function AdminDashboardPage() {
   const [userRoleFilter, setUserRoleFilter] = useState<"all" | UserRole>("all");
   const [selectedMemberForProjects, setSelectedMemberForProjects] = useState<AppUser | null>(null);
   const [inspectTab, setInspectTab] = useState<
-    "all" | "details" | "chat" | "stages" | "media"
-  >("all");
+    "chat" | "stages" | "calls" | "gerber" | "dfm"
+  >("chat");
 
   const openInspectProject = (
     proj: PcbProject,
-    tab: "all" | "details" | "chat" | "stages" | "media" = "all"
+    tab: "chat" | "stages" | "calls" | "gerber" | "dfm" = "chat"
   ) => {
     setInspectProject(proj);
     setInspectTab(tab);
@@ -540,7 +540,7 @@ export default function AdminDashboardPage() {
                         : "Assign"
                     }
                     badgeTone={proj.assignedStaffName ? "neutral" : "amber"}
-                    onClick={() => openInspectProject(proj, "all")}
+                    onClick={() => openInspectProject(proj, "chat")}
                     onTogglePriority={() =>
                       void toggleProjectPriority({
                         projectId: proj.id,
@@ -1166,142 +1166,71 @@ export default function AdminDashboardPage() {
         maxWidthClass="w-full max-w-4xl"
       >
         {inspectProject ? (
-          <div className="space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="cred-tab-bar flex-1">
-                {(
-                  [
-                    { id: "all", label: "All Details" },
-                    { id: "stages", label: "Stages" },
-                    { id: "chat", label: `Chat (${inspectMessages.length})` },
-                    {
-                      id: "media",
-                      label: `Calls & Photos (${inspectCalls.length + inspectGroupCalls.length + inspectImages.length})`,
-                    },
-                    { id: "details", label: "Specs & Quote" },
-                  ] as const
-                ).map((tab) => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setInspectTab(tab.id)}
-                    className={`cred-tab-pill ${inspectTab === tab.id ? "is-active" : ""}`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
-              <button
-                type="button"
-                onClick={async () => {
-                  const next = !inspectProject.showDfmAndShipping;
-                  await toggleDfmAndShipping({
-                    projectId: inspectProject.id,
-                    show: next,
-                  });
-                  setInspectProject({
-                    ...inspectProject,
-                    showDfmAndShipping: next,
-                  });
-                }}
-                className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition ${
-                  inspectProject.showDfmAndShipping
-                    ? "border-emerald-600 bg-emerald-50 text-emerald-700"
-                    : "border-[var(--border-col)] bg-white text-slate-600 hover:border-slate-400"
-                }`}
-              >
-                {inspectProject.showDfmAndShipping
-                  ? "DFM & Shipping: Shown"
-                  : "+ Show DFM & Shipping"}
-              </button>
+          <div className="space-y-4">
+            <div className="cred-tab-bar flex-nowrap overflow-x-auto">
+              {(
+                [
+                  { id: "chat", label: `Chat (${inspectMessages.length})` },
+                  { id: "stages", label: "Stages" },
+                  {
+                    id: "calls",
+                    label: `Calls (${inspectCalls.length + inspectGroupCalls.length + inspectMeetings.length})`,
+                  },
+                  {
+                    id: "gerber",
+                    label: `Gerber (${inspectProject.attachments.length + inspectImages.length})`,
+                  },
+                  ...(inspectProject.showDfmAndShipping
+                    ? [{ id: "dfm", label: "DFM & Ship" } as const]
+                    : []),
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setInspectTab(tab.id)}
+                  className={`cred-tab-pill shrink-0 whitespace-nowrap ${inspectTab === tab.id ? "is-active" : ""}`}
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
 
             {inspectTab === "chat" ? (
-              <div>
-                <h2 className="mb-3 text-base font-bold">
-                  Group Chat — Client, Admin &amp; Staff ({inspectMessages.length})
-                </h2>
-                <ProjectChat
-                  project={inspectProject}
-                  currentUser={user}
-                  messages={inspectMessages}
-                />
-              </div>
+              <ProjectChat
+                project={inspectProject}
+                currentUser={user}
+                messages={inspectMessages}
+              />
             ) : null}
 
-            {(inspectTab === "all" || inspectTab === "details") ? (
-              <>
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="flex-1">
-                    <p className="text-sm text-[var(--fg-muted)]">{inspectProject.description}</p>
-                    <AttachmentList
-                      attachments={inspectProject.attachments}
-                      projectId={inspectProject.id}
-                    />
-                    <label className="mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-dashed border-[var(--border-col)] bg-[var(--card-muted)]/40 px-3 py-1.5 text-xs font-medium hover:border-emerald-500">
-                      <span>+ Upload Gerber ZIP / Project File</span>
-                      <input
-                        type="file"
-                        accept=".zip,.gbr,.gtl,.gbl,.gts,.gbs,.gto,.gbo,.gm1,.gko,.drl,.csv,.pdf,.txt"
-                        className="hidden"
-                        onChange={async (e) => {
-                          const file = e.target.files?.[0];
-                          e.target.value = "";
-                          if (!file || !user) return;
-                          const added = await uploadProjectAttachment({
-                            project: inspectProject,
-                            file,
-                            uploader: user,
-                          });
-                          setInspectProject({
-                            ...inspectProject,
-                            attachments: [...(inspectProject.attachments || []), added],
-                          });
-                        }}
-                      />
-                    </label>
-                  </div>
+            {inspectTab === "stages" ? (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const next = !inspectProject.showDfmAndShipping;
+                      await toggleDfmAndShipping({
+                        projectId: inspectProject.id,
+                        show: next,
+                      });
+                      setInspectProject({
+                        ...inspectProject,
+                        showDfmAndShipping: next,
+                      });
+                    }}
+                    className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition ${
+                      inspectProject.showDfmAndShipping
+                        ? "border-emerald-600 bg-emerald-50 text-emerald-700"
+                        : "border-[var(--border-col)] bg-white text-slate-600 hover:border-slate-400"
+                    }`}
+                  >
+                    {inspectProject.showDfmAndShipping
+                      ? "DFM & Shipping: Shown"
+                      : "+ Show DFM & Shipping"}
+                  </button>
                   <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setOutgoingCall({
-                          project: inspectProject,
-                          calleeUid: inspectProject.clientId,
-                          calleeName: inspectProject.clientName,
-                          callType: "video",
-                        })
-                      }
-                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--border-col)] bg-[var(--card-muted)] px-3 text-xs font-semibold hover:border-emerald-500"
-                    >
-                      <Phone className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
-                      Call Client
-                    </button>
-                    {inspectProject.assignedStaffId ? (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setOutgoingCall({
-                            project: inspectProject,
-                            calleeUid: inspectProject.assignedStaffId!,
-                            calleeName: inspectProject.assignedStaffName || "Staff Engineer",
-                            callType: "video",
-                          })
-                        }
-                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--border-col)] bg-[var(--card-muted)] px-3 text-xs font-semibold hover:border-emerald-500"
-                      >
-                        <Video className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
-                        Call Staff
-                      </button>
-                    ) : null}
-                    <button
-                      type="button"
-                      onClick={() => setShowTeamCall(true)}
-                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-700"
-                    >
-                      <Users className="h-3.5 w-3.5" aria-hidden="true" />
-                      Group Call
-                    </button>
                     <ProjectReportButton
                       project={inspectProject}
                       images={inspectImages}
@@ -1322,13 +1251,15 @@ export default function AdminDashboardPage() {
                         await deleteProjectByAdmin(inspectProject.id);
                         setInspectProject(null);
                       }}
-                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-red-500/40 bg-red-500/10 px-3 text-xs font-semibold text-red-500 hover:bg-red-500/20"
+                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-red-500/40 bg-red-500/10 px-3 text-xs font-semibold text-red-500 hover:bg-red-500/20"
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       Delete Project
                     </button>
                   </div>
                 </div>
+
+                <p className="text-sm text-[var(--fg-muted)]">{inspectProject.description}</p>
 
                 <div className="grid grid-cols-1 gap-3 rounded-xl border border-[var(--border-col)] bg-[var(--card-muted)]/30 p-3.5 text-xs sm:grid-cols-2 lg:grid-cols-4">
                   <div>
@@ -1390,11 +1321,8 @@ export default function AdminDashboardPage() {
                     ) : null}
                   </div>
                 </div>
-              </>
-            ) : null}
 
-            {(inspectTab === "all" || inspectTab === "details") ? (
-              <form
+                <form
                 onSubmit={async (e) => {
                   e.preventDefault();
                   if (!user) return;
@@ -1460,38 +1388,58 @@ export default function AdminDashboardPage() {
                   {savingQuote ? "Saving..." : "Set Quote & ETA"}
                 </button>
               </form>
+
+              <StageTimeline
+                currentStage={inspectProject.stage}
+                stages={inspectProject.customStages}
+                history={inspectProject.stageHistory}
+              />
+            </div>
             ) : null}
 
-            {(inspectTab === "all" || inspectTab === "stages") ? (
-              <>
-                <StageTimeline
-                  currentStage={inspectProject.stage}
-                  stages={inspectProject.customStages}
-                  history={inspectProject.stageHistory}
-                />
-                {inspectProject.showDfmAndShipping ? (
-                  <>
-                    <DfmChecklistCard
-                      project={inspectProject}
-                      currentUser={user}
-                      editable
-                    />
-                    <ShippingTrackerCard
-                      project={inspectProject}
-                      currentUser={user}
-                      editable
-                    />
-                  </>
-                ) : null}
-              </>
-            ) : null}
-            {(inspectTab === "all" || inspectTab === "media") ? (
-              <>
-                <div>
-                  <h2 className="mb-3 text-base font-bold">
-                    Uploaded PCB Images ({inspectImages.length})
-                  </h2>
-                  <ImageGalleryModal images={inspectImages} currentUser={user} />
+            {inspectTab === "calls" ? (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setOutgoingCall({
+                        project: inspectProject,
+                        calleeUid: inspectProject.clientId,
+                        calleeName: inspectProject.clientName,
+                        callType: "video",
+                      })
+                    }
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--border-col)] bg-[var(--card-muted)] px-3 text-xs font-semibold hover:border-emerald-500"
+                  >
+                    <Phone className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
+                    Call Client
+                  </button>
+                  {inspectProject.assignedStaffId ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setOutgoingCall({
+                          project: inspectProject,
+                          calleeUid: inspectProject.assignedStaffId!,
+                          calleeName: inspectProject.assignedStaffName || "Staff Engineer",
+                          callType: "video",
+                        })
+                      }
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--border-col)] bg-[var(--card-muted)] px-3 text-xs font-semibold hover:border-emerald-500"
+                    >
+                      <Video className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
+                      Call Staff
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => setShowTeamCall(true)}
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-700"
+                  >
+                    <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                    Group Call
+                  </button>
                 </div>
                 <div>
                   <h2 className="mb-3 text-base font-bold">
@@ -1509,17 +1457,59 @@ export default function AdminDashboardPage() {
                     meetings={inspectMeetings}
                   />
                 </div>
-              </>
+              </div>
             ) : null}
-            {inspectTab === "all" ? (
-              <div>
-                <h2 className="mb-3 text-base font-bold">
-                  Group Chat — Client, Admin &amp; Staff ({inspectMessages.length})
-                </h2>
-                <ProjectChat
+
+            {inspectTab === "gerber" ? (
+              <div className="space-y-4">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3.5 py-2 text-xs font-bold text-slate-800 hover:border-emerald-500">
+                  <span>+ Upload Gerber ZIP / PCB Layout</span>
+                  <input
+                    type="file"
+                    accept=".zip,.gbr,.ger,.gtl,.gbl,.gts,.gbs,.gto,.gbo,.gm1,.gko,.drl,.kicad_pcb,.brd,.sch,.pcb,.csv,.pdf,.txt,.png,.jpg,.jpeg,.webp"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = "";
+                      if (!file || !user) return;
+                      const added = await uploadProjectAttachment({
+                        project: inspectProject,
+                        file,
+                        uploader: user,
+                      });
+                      setInspectProject({
+                        ...inspectProject,
+                        attachments: [...(inspectProject.attachments || []), added],
+                      });
+                    }}
+                  />
+                </label>
+
+                <AttachmentList
+                  attachments={inspectProject.attachments}
+                  projectId={inspectProject.id}
+                />
+
+                <div>
+                  <h2 className="mb-3 text-base font-bold">
+                    Uploaded PCB Images ({inspectImages.length})
+                  </h2>
+                  <ImageGalleryModal images={inspectImages} currentUser={user} />
+                </div>
+              </div>
+            ) : null}
+
+            {inspectTab === "dfm" && inspectProject.showDfmAndShipping ? (
+              <div className="space-y-4">
+                <DfmChecklistCard
                   project={inspectProject}
                   currentUser={user}
-                  messages={inspectMessages}
+                  editable
+                />
+                <ShippingTrackerCard
+                  project={inspectProject}
+                  currentUser={user}
+                  editable
                 />
               </div>
             ) : null}
@@ -1590,7 +1580,7 @@ export default function AdminDashboardPage() {
                           type="button"
                           onClick={() => {
                             setSelectedMemberForProjects(null);
-                            openInspectProject(p, "all");
+                            openInspectProject(p, "chat");
                           }}
                           className="rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-700"
                         >
