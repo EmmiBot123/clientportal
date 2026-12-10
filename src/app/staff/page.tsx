@@ -146,7 +146,8 @@ export default function StaffWorkspacePage() {
       unsubNotif();
       unsubUsers();
     };
-  }, [user]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.uid, user?.role]);
 
   const unreadByProject = useMemo(() => {
     const map: Record<string, number> = {};

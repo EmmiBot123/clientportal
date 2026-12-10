@@ -58,14 +58,14 @@ export function AppNavbar() {
   const notifPopoverId = useId();
 
   useEffect(() => {
-    if (user && !isDemoMode) {
+    if (user?.uid && !isDemoMode) {
       void registerWebPushToken(user.uid, false).then((ok) => {
         if (ok && typeof window !== "undefined" && "Notification" in window) {
           setPushPerm(window.Notification.permission);
         }
       });
     }
-  }, [user, isDemoMode]);
+  }, [user?.uid, isDemoMode]);
 
   useEffect(() => {
     initializedNotifsRef.current = false;
@@ -94,7 +94,8 @@ export function AppNavbar() {
         );
       }
     });
-  }, [user]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.uid, user?.role]);
 
   useEffect(() => {
     if (!toastNotif) return;

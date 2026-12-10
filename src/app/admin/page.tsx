@@ -195,7 +195,8 @@ export default function AdminDashboardPage() {
       unsubUsers();
       unsubNotifs();
     };
-  }, [user]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.uid, user?.role]);
 
   useEffect(() => {
     const id = inspectProject?.id || null;

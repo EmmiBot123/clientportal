@@ -5,6 +5,7 @@ import { getMessaging, getToken, isSupported, onMessage } from "firebase/messagi
 import { getFirebaseServices } from "@/lib/firebase";
 
 let foregroundBound = false;
+let registeredUidForSession: string | null = null;
 
 export async function showSystemNotification(
   title: string,
@@ -44,6 +45,10 @@ export async function registerWebPushToken(
   if (typeof window === "undefined" || !("Notification" in window)) return false;
   if (!("serviceWorker" in navigator) || !window.isSecureContext) return false;
 
+  if (!requestPermissionIfDefault && registeredUidForSession === uid) {
+    return true;
+  }
+
   const services = getFirebaseServices();
   if (!services) return false;
 
@@ -81,10 +86,13 @@ export async function registerWebPushToken(
       serviceWorkerRegistration: registration,
     });
     if (token) {
-      await updateDoc(doc(services.db, "users", uid), {
-        fcmTokens: arrayUnion(token),
-        updatedAt: Date.now(),
-      });
+      if (registeredUidForSession !== uid) {
+        registeredUidForSession = uid;
+        await updateDoc(doc(services.db, "users", uid), {
+          fcmTokens: arrayUnion(token),
+          updatedAt: Date.now(),
+        });
+      }
       return true;
     }
   } catch {
