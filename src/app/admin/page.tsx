@@ -444,17 +444,19 @@ export default function AdminDashboardPage() {
                 >
                   All ({projects.length})
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setFilterStage(filterStage === "unassigned" ? "all" : "unassigned")}
-                  className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
-                    filterStage === "unassigned"
-                      ? "bg-amber-600 text-white shadow-sm"
-                      : "border border-slate-200 bg-white text-slate-600 hover:border-slate-300"
-                  }`}
-                >
-                  Unassigned ({unassignedCount})
-                </button>
+                {unassignedCount > 0 || filterStage === "unassigned" ? (
+                  <button
+                    type="button"
+                    onClick={() => setFilterStage(filterStage === "unassigned" ? "all" : "unassigned")}
+                    className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                      filterStage === "unassigned"
+                        ? "bg-amber-600 text-white shadow-sm"
+                        : "border border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+                    }`}
+                  >
+                    Unassigned ({unassignedCount})
+                  </button>
+                ) : null}
                 {PCB_STAGES.map((stage) => {
                   const count = projects.filter((p) => p.stage === stage).length;
                   if (count === 0 && filterStage !== stage) return null;
@@ -475,7 +477,7 @@ export default function AdminDashboardPage() {
                 })}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="hidden flex-wrap items-center gap-2 lg:flex">
                 <search className="relative">
                   <Search
                     className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
@@ -795,7 +797,7 @@ export default function AdminDashboardPage() {
                         Email: {createdCreds.email} | Temp Password: {createdCreds.tempPassword}
                       </p>
                     </div>
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="hidden flex-wrap items-center gap-2 lg:flex">
                       <button
                         type="button"
                         onClick={() => {
@@ -880,7 +882,7 @@ export default function AdminDashboardPage() {
                           {(member.name || "U").slice(0, 2).toUpperCase()}
                         </span>
                         <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
+                          <div className="hidden flex-wrap items-center gap-2 lg:flex">
                             <button
                               type="button"
                               onClick={() => setSelectedMemberForProjects(member)}
@@ -1082,7 +1084,7 @@ export default function AdminDashboardPage() {
                     className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-col)] bg-[var(--card-muted)]/30 px-3.5 py-2.5 text-xs"
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="hidden flex-wrap items-center gap-2 lg:flex">
                         <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold uppercase text-emerald-500">
                           {ev.badge}
                         </span>
@@ -1291,7 +1293,7 @@ export default function AdminDashboardPage() {
                       ? "DFM & Shipping: Shown"
                       : "+ Show DFM & Shipping"}
                   </button>
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="hidden flex-wrap items-center gap-2 lg:flex">
                     <ProjectReportButton
                       project={inspectProject}
                       images={inspectImages}
@@ -1460,7 +1462,7 @@ export default function AdminDashboardPage() {
 
             {inspectTab === "calls" ? (
               <div className="space-y-4">
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="hidden flex-wrap items-center gap-2 lg:flex">
                   <button
                     type="button"
                     onClick={() =>
@@ -1988,7 +1990,7 @@ export default function AdminDashboardPage() {
             setNpStaffUid(staffList[0]?.uid || "");
             setShowNewProjModal(true);
           }}
-          className="fixed bottom-24 right-4 z-30 inline-flex items-center gap-2 rounded-full bg-slate-900 px-4 py-3 text-xs font-extrabold text-white shadow-xl transition active:scale-95 lg:hidden"
+          className="fixed bottom-[calc(env(safe-area-inset-bottom)+78px)] right-4 z-30 inline-flex items-center gap-2 rounded-full bg-slate-900 px-4 py-3 text-xs font-extrabold text-white shadow-xl transition active:scale-95 lg:hidden"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
           New Project
