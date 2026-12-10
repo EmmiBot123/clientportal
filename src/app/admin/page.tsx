@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   Copy,
   Download,
-  Eye,
   Mail,
   MessageCircle,
   MessageSquare,
@@ -34,6 +33,8 @@ import { MeetingScheduler } from "@/components/MeetingScheduler";
 import { ModalDialog } from "@/components/ModalDialog";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { PcbWorkingOverlay } from "@/components/PcbWorkingOverlay";
+import { getStageProgressPercent } from "@/components/StageTimeline";
+import { WhatsappProjectRow } from "@/components/WhatsappProjectRow";
 import { ProjectChat } from "@/components/ProjectChat";
 import { ProjectReportButton } from "@/components/ProjectReportButton";
 import { ShippingTrackerCard } from "@/components/ShippingTrackerCard";
@@ -58,6 +59,7 @@ import {
   subscribeProjectMessages,
   subscribeProjectsForUser,
   toggleDfmAndShipping,
+  toggleProjectPriority,
   updateProjectQuote,
   updateUserRole,
   uploadProjectAttachment,
@@ -242,11 +244,6 @@ export default function AdminDashboardPage() {
     });
   }, [projects, filterStage, searchQuery]);
 
-  const totalQuotedRevenue = useMemo(
-    () => projects.reduce((sum, p) => sum + (p.quotedAmount || 0), 0),
-    [projects]
-  );
-
   const staffWorkload = useMemo(() => {
     return staffList.map((s) => {
       const assigned = projects.filter(
@@ -257,7 +254,6 @@ export default function AdminDashboardPage() {
   }, [staffList, projects]);
 
   const unassignedCount = projects.filter((p) => !p.assignedStaffId).length;
-  const completedCount = projects.filter((p) => p.stage === "Completed").length;
 
   const openAssignModal = (proj: PcbProject) => {
     setAssignTarget(proj);
@@ -394,34 +390,7 @@ export default function AdminDashboardPage() {
           </p>
         ) : null}
 
-        <section className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-          <div className="cred-card p-5">
-            <span className="cred-kicker">Total Requests</span>
-            <p className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900">
-              {projects.length}
-            </p>
-          </div>
-          <div className="cred-card p-5">
-            <span className="cred-kicker">Awaiting Assignment</span>
-            <p className="mt-2 text-2xl font-extrabold tracking-tight text-amber-600">
-              {unassignedCount}
-            </p>
-          </div>
-          <div className="cred-card p-5">
-            <span className="cred-kicker">Completed Boards</span>
-            <p className="mt-2 text-2xl font-extrabold tracking-tight text-emerald-600">
-              {completedCount}
-            </p>
-          </div>
-          <div className="cred-card p-5">
-            <span className="cred-kicker">Quoted Pipeline</span>
-            <p className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900">
-              {totalQuotedRevenue.toLocaleString()}
-            </p>
-          </div>
-        </section>
-
-        <nav aria-label="Admin sections" className="cred-tab-bar w-fit">
+        <nav aria-label="Admin sections" className="hidden cred-tab-bar w-fit lg:flex">
           {(
             [
               { id: "requests", label: `Projects (${projects.length})` },
@@ -430,8 +399,8 @@ export default function AdminDashboardPage() {
                 id: "activity",
                 label:
                   unreadAlerts.length > 0
-                    ? `Activity & Alerts (${unreadAlerts.length})`
-                    : "Activity & Alerts",
+                    ? `Alerts (${unreadAlerts.length})`
+                    : "Alerts",
               },
             ] as const
           ).map((t) => (
@@ -552,85 +521,43 @@ export default function AdminDashboardPage() {
             ) : (
               <div
                 aria-labelledby={tableCaptionId}
-                className="grid grid-cols-1 gap-3.5 md:grid-cols-2"
+                className="space-y-2.5"
               >
                 <span id={tableCaptionId} className="sr-only">
                   PCB Work Requests
                 </span>
                 {filteredProjects.map((proj) => (
-                  <article
+                  <WhatsappProjectRow
                     key={proj.id}
-                    className="cred-card cred-project-tile flex flex-col justify-between gap-4 p-5"
-                  >
-                    <div className="space-y-2.5">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <h3 className="truncate text-base font-extrabold tracking-tight text-slate-900">
-                            {proj.title}
-                          </h3>
-                          <p className="mt-0.5 truncate text-xs text-slate-500">
-                            {proj.clientName} • {proj.clientEmail}
-                          </p>
-                        </div>
-                        <span className="shrink-0 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
-                          {proj.stage}
-                        </span>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
-                        <span className="rounded-lg bg-slate-100 px-2.5 py-1 font-medium">
-                          {proj.pcbSpecs.layers}
-                        </span>
-                        <span className="rounded-lg bg-slate-100 px-2.5 py-1 font-medium">
-                          {proj.pcbSpecs.dimensionsMm}
-                        </span>
-                        <span className="rounded-lg bg-slate-100 px-2.5 py-1 font-medium">
-                          Qty {proj.pcbSpecs.quantity}
-                        </span>
-                        {proj.assignedStaffName ? (
-                          <span className="rounded-lg bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-700">
-                            Eng: {proj.assignedStaffName}
-                          </span>
-                        ) : (
-                          <span className="rounded-lg bg-amber-50 px-2.5 py-1 font-semibold text-amber-700">
-                            Unassigned
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
-                      <span className="font-mono text-[11px] text-slate-400">
-                        {proj.id.slice(0, 12)}
-                      </span>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => openAssignModal(proj)}
-                          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-slate-900 px-3 text-xs font-bold text-white transition hover:bg-emerald-600"
-                        >
-                          <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
-                          {proj.assignedStaffId ? "Reassign" : "Assign"}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => openInspectProject(proj, "all")}
-                          className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50"
-                        >
-                          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                          Inspect
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => openInspectProject(proj, "chat")}
-                          className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-xs font-bold text-emerald-700 transition hover:bg-emerald-100"
-                        >
-                          <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                          Chat
-                        </button>
-                      </div>
-                    </div>
-                  </article>
+                    title={proj.title}
+                    subtitle={`${proj.stage} • ${proj.clientName}`}
+                    progressPercent={getStageProgressPercent(proj.stage, proj.customStages)}
+                    isPriority={Boolean(proj.isPriority)}
+                    badgeText={
+                      proj.assignedStaffName
+                        ? proj.assignedStaffName.split(" ")[0]
+                        : "Assign"
+                    }
+                    badgeTone={proj.assignedStaffName ? "neutral" : "amber"}
+                    onClick={() => openInspectProject(proj, "all")}
+                    onTogglePriority={() =>
+                      void toggleProjectPriority({
+                        projectId: proj.id,
+                        isPriority: !proj.isPriority,
+                      })
+                    }
+                    onAssign={() => openAssignModal(proj)}
+                    onDelete={() => {
+                      if (
+                        typeof window !== "undefined" &&
+                        window.confirm(
+                          `Delete "${proj.title}" permanently? This cannot be undone.`
+                        )
+                      ) {
+                        void deleteProjectByAdmin(proj.id);
+                      }
+                    }}
+                  />
                 ))}
               </div>
             )}

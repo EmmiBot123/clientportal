@@ -98,6 +98,7 @@ export interface PcbProject {
   dfmChecklist?: DfmChecklistItem[];
   shippingInfo?: ShippingInfo;
   showDfmAndShipping?: boolean;
+  isPriority?: boolean;
   createdAt: number;
   updatedAt: number;
 }

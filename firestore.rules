@@ -62,6 +62,7 @@ rules_version = '2';
 //   - dfmChecklist: list | null (optional, <= 20 items)
 //   - shippingInfo: map | null (optional)
 //   - customFields: list | null (optional, <= 20 { label, value } maps)
+//   - isPriority: bool | null (optional)
 //   - createdAt: int (epoch ms) | timestamp (required, immutable)
 //   - updatedAt: int (epoch ms) | timestamp (required)
 //
@@ -491,7 +492,7 @@ service cloud.firestore {
           'assignedStaffId', 'assignedStaffName', 'stageHistory',
           'quotedAmount', 'currency', 'estimatedDays',
           'quoteStatus', 'quoteNote', 'dfmChecklist', 'shippingInfo',
-          'showDfmAndShipping', 'customFields', 'createdAt', 'updatedAt'
+          'showDfmAndShipping', 'customFields', 'isPriority', 'createdAt', 'updatedAt'
         ]) &&
         isBoundedString(data.title, 1, 150) &&
         isBoundedString(data.description, 1, 5000) &&
@@ -521,6 +522,8 @@ service cloud.firestore {
           (data.shippingInfo is map && data.shippingInfo.keys().size() <= 10)) &&
         (!('showDfmAndShipping' in data) || data.showDfmAndShipping == null ||
           data.showDfmAndShipping is bool) &&
+        (!('isPriority' in data) || data.isPriority == null ||
+          data.isPriority is bool) &&
         (!('customFields' in data) || data.customFields == null ||
           (data.customFields is list && data.customFields.size() <= 20 &&
             (data.customFields.size() == 0 ||
@@ -879,7 +882,7 @@ service cloud.firestore {
                 'stageHistory', 'updatedAt', 'quotedAmount', 'currency',
                 'estimatedDays', 'quoteStatus', 'quoteNote', 'dfmChecklist',
                 'shippingInfo', 'showDfmAndShipping', 'pcbSpecs', 'attachments',
-                'customFields'
+                'customFields', 'isPriority'
               ])
           ) ||
           (
@@ -890,14 +893,14 @@ service cloud.firestore {
               .hasOnly([
                 'stage', 'customStages', 'stageHistory', 'dfmChecklist',
                 'shippingInfo', 'showDfmAndShipping', 'pcbSpecs', 'customFields',
-                'attachments', 'updatedAt'
+                'attachments', 'isPriority', 'updatedAt'
               ])
           ) ||
           (
             isClient() &&
             resource.data.clientId == request.auth.uid &&
             request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(['quoteStatus', 'quoteNote', 'attachments', 'updatedAt'])
+              .hasOnly(['quoteStatus', 'quoteNote', 'attachments', 'isPriority', 'updatedAt'])
           )
         );
 

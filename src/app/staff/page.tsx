@@ -30,6 +30,7 @@ import { MobileAlertsView } from "@/components/MobileAlertsView";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { ModalDialog } from "@/components/ModalDialog";
 import { PcbWorkingOverlay } from "@/components/PcbWorkingOverlay";
+import { WhatsappProjectRow } from "@/components/WhatsappProjectRow";
 import { ProjectChat } from "@/components/ProjectChat";
 import { ProjectReportButton } from "@/components/ProjectReportButton";
 import { ShippingTrackerCard } from "@/components/ShippingTrackerCard";
@@ -49,6 +50,7 @@ import {
   subscribeProjectMessages,
   subscribeProjectsForUser,
   toggleDfmAndShipping,
+  toggleProjectPriority,
   updateProjectStage,
   updateProjectStagesList,
   uploadProjectAttachment,
@@ -299,38 +301,11 @@ export default function StaffWorkspacePage() {
       <AppNavbar />
       <DemoBanner />
 
-      <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-6 pb-24 sm:px-5 lg:py-8 lg:pb-8">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <span className="cred-kicker">Engineering Desk</span>
-            <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
-              Staff Workspace
-            </h1>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setShowStandup(true)}
-              className="cred-btn-secondary"
-            >
-              <MessageSquare className="h-4 w-4 text-emerald-600" aria-hidden="true" />
-              Team Standup
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowTeamCall(true)}
-              className="cred-btn-secondary"
-            >
-              <Users className="h-4 w-4 text-emerald-600" aria-hidden="true" />
-              Call Admin / Group Call
-            </button>
-          </div>
-        </div>
-
+      <main className="mx-auto w-full max-w-7xl flex-1 space-y-4 px-4 py-4 pb-24 sm:px-5 lg:px-6 lg:py-5 lg:pb-5">
         {errorBanner ? (
           <div
             role="alert"
-            className="rounded-xl border border-red-500/40 bg-red-500/10 p-3.5 text-sm text-red-400"
+            className="rounded-xl border border-red-500/40 bg-red-500/10 p-3.5 text-sm text-red-500"
           >
             {errorBanner}
           </div>
@@ -340,39 +315,12 @@ export default function StaffWorkspacePage() {
           <div
             role="status"
             aria-live="polite"
-            className="flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3.5 text-sm font-medium text-emerald-500"
+            className="flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3.5 text-sm font-medium text-emerald-700"
           >
             <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{feedback}</span>
           </div>
         ) : null}
-
-        <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <div className="cred-card p-4">
-            <span className="cred-kicker">Assigned Projects</span>
-            <p className="mt-1 text-2xl font-extrabold tabular-nums tracking-tight">
-              {projects.length}
-            </p>
-          </div>
-          <div className="cred-card p-4">
-            <span className="cred-kicker">In Progress</span>
-            <p className="mt-1 text-2xl font-extrabold tabular-nums tracking-tight">
-              {projects.filter((p) => p.stage !== "Completed").length}
-            </p>
-          </div>
-          <div className="cred-card p-4">
-            <span className="cred-kicker">Completed</span>
-            <p className="mt-1 text-2xl font-extrabold tabular-nums tracking-tight">
-              {projects.filter((p) => p.stage === "Completed").length}
-            </p>
-          </div>
-          <div className="cred-card p-4">
-            <span className="cred-kicker">Unread Updates</span>
-            <p className="mt-1 text-2xl font-extrabold tabular-nums tracking-tight">
-              {notifications.filter((n) => !n.read).length}
-            </p>
-          </div>
-        </section>
 
         {mobileTab === "alerts" ? (
           <MobileAlertsView
@@ -387,88 +335,99 @@ export default function StaffWorkspacePage() {
           />
         ) : null}
 
-        <div className={`grid grid-cols-1 gap-6 lg:grid-cols-12 ${mobileTab === "alerts" ? "hidden lg:grid" : ""}`}>
-          <aside className={`space-y-3 lg:col-span-4 ${mobileShowDetail ? "hidden lg:block" : ""}`}>
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--fg-muted)]">
-              Assigned Projects ({projects.length})
-            </h2>
-            {projects.length > 0 ? (
-              <input
-                type="search"
-                value={projectSearch}
-                onChange={(e) => setProjectSearch(e.target.value)}
-                placeholder="Search assigned projects..."
-                className="aron-input !min-h-[38px] text-xs"
-              />
-            ) : null}
-            {projects.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-[var(--border-col)] bg-[var(--card)] p-6 text-center text-sm text-[var(--fg-muted)]">
-                No PCB projects assigned to you yet. Admin will assign incoming requests here.
+        <div
+          className={`lg:flex lg:h-[calc(100dvh-108px)] lg:overflow-hidden lg:rounded-3xl lg:border lg:border-slate-200/90 lg:bg-white lg:shadow-[0_14px_34px_-10px_rgba(15,23,42,0.08)] ${
+            mobileTab === "alerts" ? "hidden lg:flex" : ""
+          }`}
+        >
+          <aside
+            className={`w-full lg:flex lg:w-[340px] lg:shrink-0 lg:flex-col lg:border-r lg:border-slate-200 lg:bg-white xl:w-[370px] ${
+              mobileShowDetail ? "hidden lg:flex" : ""
+            }`}
+          >
+            <div className="space-y-3 border-b border-slate-100 p-4">
+              <div className="flex items-center justify-between gap-2">
+                <h1 className="text-lg font-extrabold tracking-tight text-slate-900">
+                  Assigned ({projects.length})
+                </h1>
+                <div className="hidden items-center gap-1.5 lg:flex">
+                  <button
+                    type="button"
+                    onClick={() => setShowStandup(true)}
+                    className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-slate-50"
+                  >
+                    Standup
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowTeamCall(true)}
+                    className="rounded-xl bg-slate-900 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-600"
+                  >
+                    Team Call
+                  </button>
+                </div>
               </div>
-            ) : (
-              <div className="space-y-2.5">
-                {projects
-                  .filter((p) => {
-                    const q = projectSearch.trim().toLowerCase();
-                    if (!q) return true;
-                    return (
-                      p.title.toLowerCase().includes(q) ||
-                      p.clientName.toLowerCase().includes(q) ||
-                      p.stage.toLowerCase().includes(q)
-                    );
-                  })
-                  .map((p) => {
-                    const active = p.id === selectedProject?.id;
-                    return (
-                      <button
+              {projects.length > 0 ? (
+                <input
+                  type="search"
+                  value={projectSearch}
+                  onChange={(e) => setProjectSearch(e.target.value)}
+                  placeholder="Search assigned projects..."
+                  className="aron-input !min-h-[38px] !rounded-xl !bg-slate-50 text-xs"
+                />
+              ) : null}
+            </div>
+
+            <div className="aron-scroll flex-1 overflow-y-auto">
+              {projects.length === 0 ? (
+                <div className="m-4 rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+                  No PCB projects assigned to you yet.
+                </div>
+              ) : (
+                <div className="space-y-2.5 p-2.5 lg:p-3">
+                  {projects
+                    .filter((p) => {
+                      const q = projectSearch.trim().toLowerCase();
+                      if (!q) return true;
+                      return (
+                        p.title.toLowerCase().includes(q) ||
+                        p.clientName.toLowerCase().includes(q) ||
+                        p.stage.toLowerCase().includes(q)
+                      );
+                    })
+                    .map((p) => (
+                      <WhatsappProjectRow
                         key={p.id}
-                        type="button"
+                        title={p.title}
+                        subtitle={`${p.stage} • ${p.clientName}`}
+                        progressPercent={getStageProgressPercent(p.stage, p.customStages)}
+                        active={p.id === selectedProject?.id}
+                        isPriority={Boolean(p.isPriority)}
+                        unreadCount={unreadByProject[p.id] || 0}
                         onClick={() => {
                           setSelectedId(p.id);
                           setNextStage(p.stage);
                           setImageStage(p.stage);
                           setMobileShowDetail(true);
                         }}
-                        className={`cred-card cred-project-tile w-full p-4 text-start transition ${active
-                          ? "!border-slate-900 ring-2 ring-slate-900/10"
-                          : "hover:!border-slate-400"
-                          }`}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <p className="font-semibold leading-snug">{p.title}</p>
-                          {unreadByProject[p.id] ? (
-                            <span className="shrink-0 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
-                              {unreadByProject[p.id]} msg
-                            </span>
-                          ) : null}
-                        </div>
-                        <p className="mt-1 text-xs text-[var(--fg-muted)]">
-                          Client: {p.clientName} • {p.pcbSpecs.layers}
-                        </p>
-                        <div className="mt-3 flex items-center justify-between text-xs">
-                          <span className="rounded-md bg-emerald-500/15 px-2 py-0.5 font-semibold text-emerald-700">
-                            {p.stage}
-                          </span>
-                          <span className="font-extrabold text-emerald-700">
-                            {getStageProgressPercent(p.stage, p.customStages)}%
-                          </span>
-                        </div>
-                        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-                          <div
-                            className="h-full rounded-full bg-emerald-600 transition-all duration-300"
-                            style={{
-                              width: `${getStageProgressPercent(p.stage, p.customStages)}%`,
-                            }}
-                          />
-                        </div>
-                      </button>
-                    );
-                  })}
-              </div>
-            )}
+                        onTogglePriority={() =>
+                          void toggleProjectPriority({
+                            projectId: p.id,
+                            isPriority: !p.isPriority,
+                          })
+                        }
+                      />
+                    ))}
+                </div>
+              )}
+            </div>
           </aside>
 
-          <section className={`space-y-6 lg:col-span-8 ${!mobileShowDetail ? "hidden lg:block" : ""}`}>
+          <section
+            className={`aron-scroll min-w-0 flex-1 lg:overflow-y-auto lg:bg-[#F7F9FB] lg:p-6 ${
+              !mobileShowDetail ? "hidden lg:block" : ""
+            }`}
+          >
             {selectedProject ? (
               <div key={selectedProject.id} className="cred-detail-enter space-y-6">
                 <button

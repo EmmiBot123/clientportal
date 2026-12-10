@@ -29,7 +29,12 @@ class PcbService {
       final list = snap.docs
           .map((d) => PcbProject.fromMap(d.data(), d.id))
           .toList();
-      list.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+      list.sort((a, b) {
+        if (a.isPriority != b.isPriority) {
+          return a.isPriority ? -1 : 1;
+        }
+        return b.updatedAt.compareTo(a.updatedAt);
+      });
       return list;
     });
   }
@@ -402,6 +407,16 @@ class PcbService {
   }) async {
     await _db.collection('projects').doc(projectId).update({
       'showDfmAndShipping': show,
+      'updatedAt': DateTime.now().millisecondsSinceEpoch,
+    });
+  }
+
+  Future<void> toggleProjectPriority({
+    required String projectId,
+    required bool isPriority,
+  }) async {
+    await _db.collection('projects').doc(projectId).update({
+      'isPriority': isPriority,
       'updatedAt': DateTime.now().millisecondsSinceEpoch,
     });
   }

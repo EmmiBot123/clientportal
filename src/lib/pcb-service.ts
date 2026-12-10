@@ -478,11 +478,15 @@ export function subscribeProjectsForUser(
     q,
     (snap) => {
       const list = snap.docs.map((d) => ({ ...(d.data() as PcbProject), id: d.id }));
-      list.sort(
-        (a, b) =>
-          (Number(b.updatedAt || b.createdAt || 0)) -
-          (Number(a.updatedAt || a.createdAt || 0))
-      );
+      list.sort((a, b) => {
+        const pa = a.isPriority ? 1 : 0;
+        const pb = b.isPriority ? 1 : 0;
+        if (pa !== pb) return pb - pa;
+        return (
+          Number(b.updatedAt || b.createdAt || 0) -
+          Number(a.updatedAt || a.createdAt || 0)
+        );
+      });
       cb(list);
     },
     (err) => logSnapshotError("projects", err)
@@ -2010,6 +2014,30 @@ export async function toggleDfmAndShipping(input: {
 
   await updateDoc(doc(fb.db, "projects", input.projectId), {
     showDfmAndShipping: input.show,
+    updatedAt: now,
+  });
+}
+
+export async function toggleProjectPriority(input: {
+  projectId: string;
+  isPriority: boolean;
+}): Promise<void> {
+  const now = Date.now();
+  const fb = getFirebaseServices();
+  if (!fb) {
+    writeDemoDb((db) => ({
+      ...db,
+      projects: db.projects.map((p) =>
+        p.id === input.projectId
+          ? { ...p, isPriority: input.isPriority, updatedAt: now }
+          : p
+      ),
+    }));
+    return;
+  }
+
+  await updateDoc(doc(fb.db, "projects", input.projectId), {
+    isPriority: input.isPriority,
     updatedAt: now,
   });
 }

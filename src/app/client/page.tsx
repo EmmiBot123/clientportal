@@ -25,6 +25,7 @@ import { MeetingScheduler } from "@/components/MeetingScheduler";
 import { MobileAlertsView } from "@/components/MobileAlertsView";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { PcbWorkingOverlay } from "@/components/PcbWorkingOverlay";
+import { WhatsappProjectRow } from "@/components/WhatsappProjectRow";
 import { ProjectChat } from "@/components/ProjectChat";
 import { ProjectReportButton } from "@/components/ProjectReportButton";
 import { ShippingTrackerCard } from "@/components/ShippingTrackerCard";
@@ -43,6 +44,7 @@ import {
   subscribeProjectMeetings,
   subscribeProjectMessages,
   subscribeProjectsForUser,
+  toggleProjectPriority,
   updateQuoteStatus,
 } from "@/lib/pcb-service";
 import { subscribeProjectCalls, subscribeProjectGroupCalls } from "@/lib/webrtc";
@@ -136,21 +138,9 @@ export default function ClientPortalPage() {
     });
   }, [projects, projectSearch, projectFilter]);
 
-  const activeProjectsCount = useMemo(
-    () => projects.filter((p) => p.stage !== "Completed").length,
-    [projects]
-  );
-  const completedProjectsCount = useMemo(
-    () => projects.filter((p) => p.stage === "Completed").length,
-    [projects]
-  );
   const unreadNotifsCount = useMemo(
     () => notifications.filter((n) => !n.read).length,
     [notifications]
-  );
-  const totalQuotedAmount = useMemo(
-    () => projects.reduce((sum, p) => sum + (p.quotedAmount || 0), 0),
-    [projects]
   );
 
   useEffect(() => {
@@ -216,30 +206,7 @@ export default function ClientPortalPage() {
       <AppNavbar />
       <DemoBanner />
 
-      <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-6 pb-24 sm:px-5 lg:py-8 lg:pb-8">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <span className="cred-kicker text-emerald-700">Workspace</span>
-            <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
-              Client Portal
-            </h1>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 font-bold text-slate-800 shadow-xs">
-              {activeProjectsCount} Active
-            </span>
-            <span className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 font-bold text-emerald-700 shadow-xs">
-              {completedProjectsCount} Completed
-            </span>
-            {totalQuotedAmount > 0 ? (
-              <span className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 font-bold text-slate-700 shadow-xs">
-                Quoted: {totalQuotedAmount.toLocaleString()}
-              </span>
-            ) : null}
-          </div>
-        </div>
-
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-4 pb-24 sm:px-5 lg:px-6 lg:py-5 lg:pb-5">
         {mobileTab === "alerts" ? (
           <MobileAlertsView
             notifications={notifications}
@@ -253,103 +220,96 @@ export default function ClientPortalPage() {
           />
         ) : null}
 
-        <div className={`grid grid-cols-1 gap-6 lg:grid-cols-12 ${mobileTab === "alerts" ? "hidden lg:grid" : ""}`}>
-          <aside className={`space-y-3 lg:col-span-4 ${mobileShowDetail ? "hidden lg:block" : ""}`}>
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--fg-muted)]">
-                Projects ({filteredProjects.length})
-              </h2>
-              <select
-                aria-label="Filter projects"
-                value={projectFilter}
-                onChange={(e) =>
-                  setProjectFilter(e.target.value as "all" | "active" | "completed")
-                }
-                className="rounded-md border border-[var(--border-col)] bg-[var(--card)] px-2 py-1 text-xs font-medium"
-              >
-                <option value="all">All</option>
-                <option value="active">Active</option>
-                <option value="completed">Completed</option>
-              </select>
+        <div
+          className={`lg:flex lg:h-[calc(100dvh-108px)] lg:overflow-hidden lg:rounded-3xl lg:border lg:border-slate-200/90 lg:bg-white lg:shadow-[0_14px_34px_-10px_rgba(15,23,42,0.08)] ${
+            mobileTab === "alerts" ? "hidden lg:flex" : ""
+          }`}
+        >
+          <aside
+            className={`w-full lg:flex lg:w-[340px] lg:shrink-0 lg:flex-col lg:border-r lg:border-slate-200 lg:bg-white xl:w-[370px] ${
+              mobileShowDetail ? "hidden lg:flex" : ""
+            }`}
+          >
+            <div className="space-y-3 border-b border-slate-100 p-4">
+              <div className="flex items-center justify-between gap-2">
+                <h1 className="text-lg font-extrabold tracking-tight text-slate-900">
+                  Projects
+                </h1>
+                <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 text-[11px] font-bold">
+                  {(["all", "active", "completed"] as const).map((f) => (
+                    <button
+                      key={f}
+                      type="button"
+                      onClick={() => setProjectFilter(f)}
+                      className={`rounded-lg px-2.5 py-1 capitalize transition ${
+                        projectFilter === f
+                          ? "bg-white text-slate-900 shadow-xs"
+                          : "text-slate-500 hover:text-slate-800"
+                      }`}
+                    >
+                      {f}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {projects.length > 0 ? (
+                <input
+                  type="search"
+                  value={projectSearch}
+                  onChange={(e) => setProjectSearch(e.target.value)}
+                  placeholder="Search projects..."
+                  className="aron-input !min-h-[38px] !rounded-xl !bg-slate-50 text-xs"
+                />
+              ) : null}
             </div>
 
-            {projects.length > 0 ? (
-              <input
-                type="search"
-                value={projectSearch}
-                onChange={(e) => setProjectSearch(e.target.value)}
-                placeholder="Search projects..."
-                className="aron-input !min-h-[38px] text-xs"
-              />
-            ) : null}
-
-            {projects.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-[var(--border-col)] bg-[var(--card)] p-6 text-center">
-                <CircuitBoard className="mx-auto h-8 w-8 text-[var(--fg-muted)]" aria-hidden="true" />
-                <p className="mt-2 text-sm font-medium">No projects assigned yet</p>
-                <p className="mt-1 text-xs text-[var(--fg-muted)]">
-                  TraceSync Admin will create your project and assign an engineer shortly.
-                </p>
-              </div>
-            ) : filteredProjects.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-[var(--border-col)] bg-[var(--card)] p-6 text-center text-xs text-[var(--fg-muted)]">
-                No projects match your filter.
-              </div>
-            ) : (
-              <div className="space-y-2.5">
-                {filteredProjects.map((p) => {
-                  const active = p.id === selectedProject?.id;
-                  return (
-                    <button
+            <div className="aron-scroll flex-1 overflow-y-auto">
+              {projects.length === 0 ? (
+                <div className="m-4 rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center">
+                  <CircuitBoard className="mx-auto h-8 w-8 text-slate-400" aria-hidden="true" />
+                  <p className="mt-2 text-sm font-bold text-slate-800">No projects assigned yet</p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    TraceSync Admin will create your project shortly.
+                  </p>
+                </div>
+              ) : filteredProjects.length === 0 ? (
+                <div className="m-4 rounded-2xl border border-dashed border-slate-200 bg-white p-6 text-center text-xs text-slate-500">
+                  No projects match your filter.
+                </div>
+              ) : (
+                <div className="space-y-2.5 p-2.5 lg:p-3">
+                  {filteredProjects.map((p) => (
+                    <WhatsappProjectRow
                       key={p.id}
-                      type="button"
+                      title={p.title}
+                      subtitle={`${p.stage} • ${p.assignedStaffName || "Unassigned"}`}
+                      progressPercent={getStageProgressPercent(p.stage, p.customStages)}
+                      active={p.id === selectedProject?.id}
+                      isPriority={Boolean(p.isPriority)}
+                      unreadCount={unreadByProject[p.id] || 0}
                       onClick={() => {
                         setSelectedId(p.id);
                         setMobileShowDetail(true);
                       }}
-                      className={`cred-card cred-project-tile w-full p-4 text-start transition ${active
-                        ? "!border-slate-900 ring-2 ring-slate-900/10"
-                        : "hover:!border-slate-400"
-                        }`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="font-semibold leading-snug">{p.title}</span>
-                        <div className="flex shrink-0 items-center gap-1.5">
-                          {unreadByProject[p.id] ? (
-                            <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
-                              {unreadByProject[p.id]} msg
-                            </span>
-                          ) : null}
-                          <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-500">
-                            {p.pcbSpecs.urgency}
-                          </span>
-                        </div>
-                      </div>
-                      <p className="mt-1 text-xs text-[var(--fg-muted)]">
-                        {p.pcbSpecs.layers} • {p.pcbSpecs.dimensionsMm} • Qty {p.pcbSpecs.quantity}
-                      </p>
-                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <span className="rounded-md bg-emerald-500/15 px-2 py-0.5 font-semibold text-emerald-500">
-                          {p.stage} ({getStageProgressPercent(p.stage, p.customStages)}%)
-                        </span>
-                        <span className="text-[var(--fg-muted)]">
-                          {p.assignedStaffName ? `Eng: ${p.assignedStaffName}` : "Awaiting assignment"}
-                        </span>
-                      </div>
-                      <progress
-                        value={getStageProgressPercent(p.stage, p.customStages)}
-                        max={100}
-                        aria-label={`${p.title} progress ${getStageProgressPercent(p.stage, p.customStages)}%`}
-                        className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full"
-                      />
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+                      onTogglePriority={() =>
+                        void toggleProjectPriority({
+                          projectId: p.id,
+                          isPriority: !p.isPriority,
+                        })
+                      }
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
           </aside>
 
-          <section className={`space-y-6 lg:col-span-8 ${!mobileShowDetail ? "hidden lg:block" : ""}`}>
+          <section
+            className={`aron-scroll min-w-0 flex-1 lg:overflow-y-auto lg:bg-[#F7F9FB] lg:p-6 ${
+              !mobileShowDetail ? "hidden lg:block" : ""
+            }`}
+          >
             {selectedProject ? (
               <div key={selectedProject.id} className="cred-detail-enter space-y-6">
                 <button

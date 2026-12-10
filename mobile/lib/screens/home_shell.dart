@@ -49,45 +49,39 @@ class _HomeShellState extends State<HomeShell> {
     await LocalNotificationService.instance.init();
     await LocalNotificationService.instance.registerPushToken(widget.user.uid);
 
-    _notifSub = _pcb.streamNotifications(widget.user).listen(
-      (items) {
-        if (!_initialNotifsLoaded) {
-          for (final n in items) {
-            _seenNotifIds.add(n.id);
-          }
-          _initialNotifsLoaded = true;
-          return;
-        }
-
+    _notifSub = _pcb.streamNotifications(widget.user).listen((items) {
+      if (!_initialNotifsLoaded) {
         for (final n in items) {
-          if (_seenNotifIds.add(n.id) && !n.read) {
-            LocalNotificationService.instance.show(
-              key: n.id,
-              title: n.title,
-              body: n.body,
-              isCall: n.type == 'incoming_call',
-            );
-          }
+          _seenNotifIds.add(n.id);
         }
-      },
-      onError: (_) {},
-    );
+        _initialNotifsLoaded = true;
+        return;
+      }
 
-    _callSub = _webrtc.streamIncomingCalls(widget.user.uid).listen(
-      (calls) {
-        for (final c in calls) {
-          if (_seenCallIds.add(c.id)) {
-            LocalNotificationService.instance.show(
-              key: 'call_${c.id}',
-              title: 'Incoming ${c.callType == 'video' ? 'Video' : 'Voice'} Call',
-              body: '${c.callerName} is calling about ${c.projectTitle}',
-              isCall: true,
-            );
-          }
+      for (final n in items) {
+        if (_seenNotifIds.add(n.id) && !n.read) {
+          LocalNotificationService.instance.show(
+            key: n.id,
+            title: n.title,
+            body: n.body,
+            isCall: n.type == 'incoming_call',
+          );
         }
-      },
-      onError: (_) {},
-    );
+      }
+    }, onError: (_) {});
+
+    _callSub = _webrtc.streamIncomingCalls(widget.user.uid).listen((calls) {
+      for (final c in calls) {
+        if (_seenCallIds.add(c.id)) {
+          LocalNotificationService.instance.show(
+            key: 'call_${c.id}',
+            title: 'Incoming ${c.callType == 'video' ? 'Video' : 'Voice'} Call',
+            body: '${c.callerName} is calling about ${c.projectTitle}',
+            isCall: true,
+          );
+        }
+      }
+    }, onError: (_) {});
   }
 
   @override
@@ -461,15 +455,15 @@ class _HomeShellState extends State<HomeShell> {
                   _ => _buildProjectsList(allUsers),
                 }
               : (isStaff
-                  ? switch (_adminNavIdx) {
-                      1 => _StandupTabView(
+                    ? switch (_adminNavIdx) {
+                        1 => _StandupTabView(
                           pcb: _pcb,
                           currentUser: widget.user,
                         ),
-                      2 => _buildAlertsTab(allUsers),
-                      _ => _buildProjectsList(allUsers),
-                    }
-                  : _buildProjectsList(allUsers)),
+                        2 => _buildAlertsTab(allUsers),
+                        _ => _buildProjectsList(allUsers),
+                      }
+                    : _buildProjectsList(allUsers)),
         ),
       ),
     );
@@ -581,268 +575,382 @@ class _HomeShellState extends State<HomeShell> {
                         ),
                       ),
                     )
-                  : ListView.builder(
+                  : ListView(
                       padding: const EdgeInsets.fromLTRB(16, 6, 16, 96),
-                      itemCount: filtered.length,
-                      itemBuilder: (_, i) {
-                        final p = filtered[i];
-                        final pct = stageProgressPercent(
-                          p.stage,
-                          p.customStages,
-                        );
-                        final staffName = p.assignedStaffName;
-                        final staffInitial =
-                            (staffName != null && staffName.isNotEmpty)
-                            ? staffName[0].toUpperCase()
-                            : '?';
-
-                        return _StaggeredSlideFade(
-                          index: i,
-                          child: _PressableScale(
-                            child: Container(
-                              margin: const EdgeInsets.only(bottom: 14),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(
-                                  color: const Color(0xFFE2E8F0),
-                                ),
-                                boxShadow: const [
-                                  BoxShadow(
-                                    color: Color(0x0A0F172A),
-                                    blurRadius: 16,
-                                    offset: Offset(0, 6),
-                                  ),
-                                ],
-                              ),
-                              child: Material(
-                                color: Colors.transparent,
-                                borderRadius: BorderRadius.circular(20),
-                                child: InkWell(
-                                  borderRadius: BorderRadius.circular(20),
-                                  onTap: () => Navigator.push(
-                                    context,
-                                    PageRouteBuilder<void>(
-                                      transitionDuration: const Duration(
-                                        milliseconds: 340,
-                                      ),
-                                      reverseTransitionDuration: const Duration(
-                                        milliseconds: 250,
-                                      ),
-                                      pageBuilder:
-                                          (_, animation, secondaryAnimation) =>
-                                              ProjectDetailScreen(
-                                        initialProject: p,
-                                        currentUser: widget.user,
-                                        allUsers: allUsers,
-                                      ),
-                                      transitionsBuilder:
-                                          (_, animation, __, child) {
-                                        final curved = CurvedAnimation(
-                                          parent: animation,
-                                          curve: Curves.easeOutCubic,
-                                          reverseCurve: Curves.easeInCubic,
-                                        );
-                                        return FadeTransition(
-                                          opacity: curved,
-                                          child: SlideTransition(
-                                            position: Tween<Offset>(
-                                              begin: const Offset(0, 0.06),
-                                              end: Offset.zero,
-                                            ).animate(curved),
-                                            child: ScaleTransition(
-                                              scale: Tween<double>(
-                                                begin: 0.95,
-                                                end: 1.0,
-                                              ).animate(curved),
-                                              child: child,
-                                            ),
-                                          ),
-                                        );
-                                      },
-                                    ),
-                                  ),
-                              child: Padding(
-                                padding: const EdgeInsets.all(18),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Expanded(
-                                          child: Hero(
-                                            tag: 'project_title_${p.id}',
-                                            flightShuttleBuilder:
-                                                (
-                                                  _,
-                                                  __,
-                                                  ___,
-                                                  ____,
-                                                  toHeroContext,
-                                                ) => Material(
-                                                  type:
-                                                      MaterialType.transparency,
-                                                  child: toHeroContext.widget,
-                                                ),
-                                            child: Material(
-                                              type: MaterialType.transparency,
-                                              child: Text(
-                                                p.title,
-                                                style: const TextStyle(
-                                                  fontWeight: FontWeight.w800,
-                                                  fontSize: 16.5,
-                                                  letterSpacing: -0.4,
-                                                  color: Color(0xFF0F172A),
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 12),
-                                        Text(
-                                          '$pct%',
-                                          style: const TextStyle(
-                                            fontSize: 13.5,
-                                            fontWeight: FontWeight.w800,
-                                            color: Color(0xFF059669),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 5),
-                                    Text(
-                                      [
+                      children: [
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            for (int i = 0; i < filtered.length; i++) ...[
+                                  Builder(
+                                    builder: (_) {
+                                      final p = filtered[i];
+                                      final pct = stageProgressPercent(
                                         p.stage,
-                                        if (widget.user.role == 'staff' &&
-                                            p.clientName.trim().isNotEmpty)
-                                          p.clientName.trim(),
-                                        if (p.pcbSpecs.layers.trim().isNotEmpty)
-                                          p.pcbSpecs.layers.trim(),
-                                        if (p.pcbSpecs.quantity > 0)
-                                          'Qty ${p.pcbSpecs.quantity}',
-                                      ].join(' • '),
-                                      style: const TextStyle(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w500,
-                                        color: Color(0xFF64748B),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 14),
-                                    ClipRRect(
-                                      borderRadius: BorderRadius.circular(999),
-                                      child: LinearProgressIndicator(
-                                        value: pct / 100,
-                                        minHeight: 4.5,
-                                        backgroundColor: const Color(
-                                          0xFFEEF1F6,
-                                        ),
-                                        valueColor:
-                                            const AlwaysStoppedAnimation<Color>(
-                                              Color(0xFF059669),
-                                            ),
-                                      ),
-                                    ),
-                                    if (widget.user.role == 'admin') ...[
-                                      const SizedBox(height: 14),
-                                      Row(
-                                        children: [
-                                          InkWell(
+                                        p.customStages,
+                                      );
+                                      final staffName = p.assignedStaffName;
+                                      final words = p.title
+                                          .trim()
+                                          .split(RegExp(r'\s+'))
+                                          .where((w) => w.isNotEmpty)
+                                          .toList();
+                                      final initials = words.length >= 2
+                                          ? '${words[0][0]}${words[1][0]}'
+                                                .toUpperCase()
+                                          : (p.title.isNotEmpty
+                                                ? p.title
+                                                      .substring(
+                                                        0,
+                                                        p.title.length >= 2
+                                                            ? 2
+                                                            : 1,
+                                                      )
+                                                      .toUpperCase()
+                                                : 'PC');
+
+                                      final isPriority = p.isPriority;
+                                      return _StaggeredSlideFade(
+                                        index: i,
+                                        child: Container(
+                                          margin: const EdgeInsets.only(
+                                            bottom: 9,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            gradient: isPriority
+                                                ? const LinearGradient(
+                                                    colors: [
+                                                      Color(0xFFFFFBEB),
+                                                      Colors.white,
+                                                    ],
+                                                    begin: Alignment.topLeft,
+                                                    end: Alignment.bottomRight,
+                                                  )
+                                                : null,
+                                            color: isPriority
+                                                ? null
+                                                : Colors.white,
                                             borderRadius: BorderRadius.circular(
-                                              999,
+                                              20,
                                             ),
-                                            onTap: () =>
-                                                _openAssignSheet(p, allUsers),
-                                            child: Container(
-                                              padding:
-                                                  const EdgeInsets.fromLTRB(
-                                                    5,
-                                                    4,
-                                                    11,
-                                                    4,
-                                                  ),
-                                              decoration: BoxDecoration(
-                                                color: const Color(0xFFF8FAFC),
-                                                borderRadius:
-                                                    BorderRadius.circular(999),
-                                                border: Border.all(
-                                                  color: const Color(
-                                                    0xFFE2E8F0,
-                                                  ),
-                                                ),
+                                            border: Border.all(
+                                              color: isPriority
+                                                  ? const Color(0xFFFCD34D)
+                                                  : const Color(0xFFE2E8F0),
+                                              width: isPriority ? 1.3 : 1.0,
+                                            ),
+                                            boxShadow: [
+                                              BoxShadow(
+                                                color: isPriority
+                                                    ? const Color(0x1FF59E0B)
+                                                    : const Color(0x0B0F172A),
+                                                blurRadius: 16,
+                                                offset: const Offset(0, 6),
                                               ),
-                                              child: Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  CircleAvatar(
-                                                    radius: 10,
-                                                    backgroundColor:
-                                                        staffName != null
-                                                        ? const Color(
-                                                            0xFF0F172A,
-                                                          )
-                                                        : const Color(
-                                                            0xFFCBD5E1,
+                                            ],
+                                          ),
+                                          child: Material(
+                                            color: Colors.transparent,
+                                            borderRadius: BorderRadius.circular(
+                                              20,
+                                            ),
+                                            child: InkWell(
+                                              borderRadius:
+                                                  BorderRadius.circular(20),
+                                          onLongPress:
+                                              widget.user.role == 'admin'
+                                              ? () => _openProjectActionsSheet(
+                                                  p,
+                                                  allUsers,
+                                                )
+                                              : null,
+                                          onTap: () => Navigator.push(
+                                            context,
+                                            PageRouteBuilder<void>(
+                                              transitionDuration:
+                                                  const Duration(
+                                                    milliseconds: 320,
+                                                  ),
+                                              reverseTransitionDuration:
+                                                  const Duration(
+                                                    milliseconds: 240,
+                                                  ),
+                                              pageBuilder:
+                                                  (
+                                                    _,
+                                                    animation,
+                                                    secondaryAnimation,
+                                                  ) => ProjectDetailScreen(
+                                                    initialProject: p,
+                                                    currentUser: widget.user,
+                                                    allUsers: allUsers,
+                                                  ),
+                                              transitionsBuilder:
+                                                  (_, animation, __, child) {
+                                                    final curved =
+                                                        CurvedAnimation(
+                                                          parent: animation,
+                                                          curve: Curves
+                                                              .easeOutCubic,
+                                                          reverseCurve: Curves
+                                                              .easeInCubic,
+                                                        );
+                                                    return FadeTransition(
+                                                      opacity: curved,
+                                                      child: ScaleTransition(
+                                                        scale: Tween<double>(
+                                                          begin: 0.95,
+                                                          end: 1.0,
+                                                        ).animate(curved),
+                                                        child: child,
+                                                      ),
+                                                    );
+                                                  },
+                                            ),
+                                          ),
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 14,
+                                              vertical: 11,
+                                            ),
+                                            child: Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Row(
+                                                  children: [
+                                                    Container(
+                                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                                      decoration: BoxDecoration(
+                                                        color: isPriority ? const Color(0xFFFEF3C7) : const Color(0xFFECFDF5),
+                                                        borderRadius: BorderRadius.circular(999),
+                                                      ),
+                                                      child: Row(
+                                                        mainAxisSize: MainAxisSize.min,
+                                                        children: [
+                                                          Container(
+                                                            width: 6,
+                                                            height: 6,
+                                                            decoration: BoxDecoration(
+                                                              color: isPriority ? const Color(0xFFE11D48) : const Color(0xFF10B981),
+                                                              shape: BoxShape.circle,
+                                                            ),
                                                           ),
+                                                          const SizedBox(width: 6),
+                                                          Text(
+                                                            p.stage,
+                                                            style: TextStyle(
+                                                              fontSize: 11,
+                                                              fontWeight: FontWeight.w700,
+                                                              color: isPriority ? const Color(0xFF92400E) : const Color(0xFF065F46),
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ),
+                                                    if (isPriority) ...[
+                                                      const SizedBox(width: 6),
+                                                      Container(
+                                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                                        decoration: BoxDecoration(
+                                                          color: const Color(0xFFE11D48),
+                                                          borderRadius: BorderRadius.circular(999),
+                                                        ),
+                                                        child: const Row(
+                                                          mainAxisSize: MainAxisSize.min,
+                                                          children: [
+                                                            Icon(Icons.local_fire_department_rounded, size: 11, color: Colors.white),
+                                                            SizedBox(width: 3),
+                                                            Text(
+                                                              'IMPORTANT',
+                                                              style: TextStyle(
+                                                                fontSize: 9.5,
+                                                                fontWeight: FontWeight.w800,
+                                                                letterSpacing: 0.4,
+                                                                color: Colors.white,
+                                                              ),
+                                                            ),
+                                                          ],
+                                                        ),
+                                                      ),
+                                                    ],
+                                                    const Spacer(),
+                                                    PopupMenuButton<String>(
+                                                      padding: EdgeInsets.zero,
+                                                      constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                                                      iconSize: 20,
+                                                      icon: const Icon(Icons.more_vert_rounded, color: Color(0xFF64748B)),
+                                                      onSelected: (val) async {
+                                                        if (val == 'priority') {
+                                                          await _pcb.toggleProjectPriority(projectId: p.id, isPriority: !isPriority);
+                                                        } else if (val == 'assign') {
+                                                          _openAssignSheet(p, allUsers);
+                                                        } else if (val == 'delete') {
+                                                          final ok = await showDialog<bool>(
+                                                            context: context,
+                                                            builder: (ctx) => AlertDialog(
+                                                              title: const Text('Delete Project?'),
+                                                              content: Text('Delete "${p.title}" permanently? This cannot be undone.'),
+                                                              actions: [
+                                                                TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+                                                                FilledButton(
+                                                                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFFDC2626)),
+                                                                  onPressed: () => Navigator.pop(ctx, true),
+                                                                  child: const Text('Delete'),
+                                                                ),
+                                                              ],
+                                                            ),
+                                                          );
+                                                          if (ok == true) await _pcb.deleteProjectByAdmin(p.id);
+                                                        }
+                                                      },
+                                                      itemBuilder: (_) => [
+                                                        PopupMenuItem(
+                                                          value: 'priority',
+                                                          child: Row(
+                                                            children: [
+                                                              Icon(
+                                                                isPriority ? Icons.star_rounded : Icons.star_outline_rounded,
+                                                                size: 18,
+                                                                color: const Color(0xFFD97706),
+                                                              ),
+                                                              const SizedBox(width: 10),
+                                                              Text(
+                                                                isPriority ? 'Remove Important' : 'Mark Very Important',
+                                                                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
+                                                              ),
+                                                            ],
+                                                          ),
+                                                        ),
+                                                        if (widget.user.role == 'admin') ...[
+                                                          const PopupMenuItem(
+                                                            value: 'assign',
+                                                            child: Row(
+                                                              children: [
+                                                                Icon(Icons.person_add_alt_1_rounded, size: 18, color: Color(0xFF059669)),
+                                                                SizedBox(width: 10),
+                                                                Text('Assign Engineer', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
+                                                              ],
+                                                            ),
+                                                          ),
+                                                          const PopupMenuItem(
+                                                            value: 'delete',
+                                                            child: Row(
+                                                              children: [
+                                                                Icon(Icons.delete_outline_rounded, size: 18, color: Color(0xFFDC2626)),
+                                                                SizedBox(width: 10),
+                                                                Text('Delete Project', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: Color(0xFFDC2626))),
+                                                              ],
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ],
+                                                    ),
+                                                  ],
+                                                ),
+                                                const SizedBox(height: 6),
+                                                Hero(
+                                                  tag: 'project_title_${p.id}',
+                                                  flightShuttleBuilder: (_, __, ___, ____, toHeroContext) => Material(
+                                                    type: MaterialType.transparency,
+                                                    child: toHeroContext.widget,
+                                                  ),
+                                                  child: Material(
+                                                    type: MaterialType.transparency,
                                                     child: Text(
-                                                      staffInitial,
+                                                      p.title,
+                                                      maxLines: 1,
+                                                      overflow: TextOverflow.ellipsis,
                                                       style: const TextStyle(
-                                                        fontSize: 9.5,
-                                                        fontWeight:
-                                                            FontWeight.w800,
-                                                        color: Colors.white,
+                                                        fontWeight: FontWeight.w800,
+                                                        fontSize: 16.5,
+                                                        letterSpacing: -0.4,
+                                                        color: Color(0xFF0F172A),
                                                       ),
                                                     ),
                                                   ),
-                                                  const SizedBox(width: 6),
-                                                  Text(
-                                                    staffName ?? 'Assign Staff',
-                                                    style: TextStyle(
-                                                      fontSize: 12,
-                                                      fontWeight:
-                                                          FontWeight.w600,
-                                                      color: staffName != null
-                                                          ? const Color(
-                                                              0xFF334155,
-                                                            )
-                                                          : const Color(
-                                                              0xFF64748B,
-                                                            ),
-                                                    ),
+                                                ),
+                                                const SizedBox(height: 2),
+                                                Text(
+                                                  [
+                                                    if (widget.user.role == 'client')
+                                                      (staffName ?? 'Awaiting Engineer')
+                                                    else if (p.clientName.trim().isNotEmpty)
+                                                      p.clientName.trim(),
+                                                    if (p.pcbSpecs.layers.trim().isNotEmpty) p.pcbSpecs.layers.trim(),
+                                                    if (p.pcbSpecs.quantity > 0) 'Qty ${p.pcbSpecs.quantity}',
+                                                  ].join(' • '),
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: Color(0xFF64748B)),
+                                                ),
+                                                const SizedBox(height: 8),
+                                                Container(
+                                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                                  decoration: BoxDecoration(
+                                                    color: isPriority ? const Color(0xFFFEF9EE) : const Color(0xFFF8FAFC),
+                                                    borderRadius: BorderRadius.circular(12),
                                                   ),
-                                                ],
-                                              ),
+                                                  child: Row(
+                                                    children: [
+                                                      Container(
+                                                        width: 20,
+                                                        height: 20,
+                                                        alignment: Alignment.center,
+                                                        decoration: BoxDecoration(
+                                                          color: isPriority ? const Color(0xFFD97706) : const Color(0xFF0F172A),
+                                                          borderRadius: BorderRadius.circular(6),
+                                                        ),
+                                                        child: Text(
+                                                          initials,
+                                                          style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Colors.white),
+                                                        ),
+                                                      ),
+                                                      const SizedBox(width: 8),
+                                                      Expanded(
+                                                        child: Text(
+                                                          widget.user.role == 'admin' ? (staffName ?? 'Unassigned') : 'Tap to open workspace',
+                                                          maxLines: 1,
+                                                          overflow: TextOverflow.ellipsis,
+                                                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF475569)),
+                                                        ),
+                                                      ),
+                                                      SizedBox(
+                                                        width: 64,
+                                                        child: ClipRRect(
+                                                          borderRadius: BorderRadius.circular(999),
+                                                          child: LinearProgressIndicator(
+                                                            value: (pct / 100).clamp(0.05, 1.0),
+                                                            minHeight: 5,
+                                                            backgroundColor: const Color(0xFFE2E8F0),
+                                                            valueColor: AlwaysStoppedAnimation(isPriority ? const Color(0xFFF59E0B) : const Color(0xFF059669)),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                      const SizedBox(width: 8),
+                                                      Text(
+                                                        '$pct%',
+                                                        style: TextStyle(
+                                                          fontSize: 12,
+                                                          fontWeight: FontWeight.w800,
+                                                          color: isPriority ? const Color(0xFFB45309) : const Color(0xFF0F172A),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              ],
                                             ),
                                           ),
-                                          const Spacer(),
-                                          InkWell(
-                                            borderRadius: BorderRadius.circular(999),
-                                            onTap: () => _openProjectActionsSheet(
-                                              p,
-                                              allUsers,
-                                            ),
-                                            child: const Padding(
-                                              padding: EdgeInsets.all(6),
-                                              child: Icon(
-                                                Icons.more_horiz_rounded,
-                                                size: 20,
-                                                color: Color(0xFF94A3B8),
-                                              ),
-                                            ),
                                           ),
-                                        ],
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              ),
+                                        ),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ],
+                              ],
                             ),
-                          ),
-                        ),
-                          ),
-                        );
-                      },
+                      ],
                     ),
             ),
           ],
@@ -1487,7 +1595,10 @@ class _HomeShellState extends State<HomeShell> {
                     return FadeTransition(
                       opacity: curved,
                       child: ScaleTransition(
-                        scale: Tween<double>(begin: 0.94, end: 1.0).animate(curved),
+                        scale: Tween<double>(
+                          begin: 0.94,
+                          end: 1.0,
+                        ).animate(curved),
                         child: child,
                       ),
                     );
@@ -2197,25 +2308,25 @@ class _StandupTabViewState extends State<_StandupTabView> {
                   final role = (m['senderRole'] as String?) ?? 'staff';
                   final (String label, Color bg, Color fg) = switch (cat) {
                     'completed' => (
-                        'COMPLETED',
-                        const Color(0xFFECFDF5),
-                        const Color(0xFF065F46),
-                      ),
+                      'COMPLETED',
+                      const Color(0xFFECFDF5),
+                      const Color(0xFF065F46),
+                    ),
                     'in_progress' => (
-                        'IN PROGRESS',
-                        const Color(0xFFE0F2FE),
-                        const Color(0xFF0369A1),
-                      ),
+                      'IN PROGRESS',
+                      const Color(0xFFE0F2FE),
+                      const Color(0xFF0369A1),
+                    ),
                     'blocker' => (
-                        'BLOCKER',
-                        const Color(0xFFFEF2F2),
-                        const Color(0xFFDC2626),
-                      ),
+                      'BLOCKER',
+                      const Color(0xFFFEF2F2),
+                      const Color(0xFFDC2626),
+                    ),
                     _ => (
-                        'UPDATE',
-                        const Color(0xFFF1F5F9),
-                        const Color(0xFF334155),
-                      ),
+                      'UPDATE',
+                      const Color(0xFFF1F5F9),
+                      const Color(0xFF334155),
+                    ),
                   };
                   return Container(
                     margin: const EdgeInsets.only(bottom: 10),

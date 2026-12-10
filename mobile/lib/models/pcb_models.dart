@@ -267,6 +267,7 @@ class PcbProject {
   final List<DfmChecklistItem> dfmChecklist;
   final ShippingInfo? shippingInfo;
   final bool showDfmAndShipping;
+  final bool isPriority;
   final int createdAt;
   final int updatedAt;
 
@@ -292,6 +293,7 @@ class PcbProject {
     this.dfmChecklist = const [],
     this.shippingInfo,
     this.showDfmAndShipping = false,
+    this.isPriority = false,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -338,6 +340,7 @@ class PcbProject {
           .toList(),
       shippingInfo: rawShip != null ? ShippingInfo.fromMap(rawShip) : null,
       showDfmAndShipping: (map['showDfmAndShipping'] as bool?) ?? false,
+      isPriority: (map['isPriority'] as bool?) ?? false,
       createdAt: _asEpochMs(map['createdAt']),
       updatedAt: _asEpochMs(map['updatedAt']),
     );
