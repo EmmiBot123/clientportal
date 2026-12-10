@@ -14,6 +14,7 @@ import {
   deleteDoc,
   doc,
   getDocs,
+  limit,
   onSnapshot,
   orderBy,
   query,
@@ -468,7 +469,7 @@ export function subscribeProjectsForUser(
   const col = collection(fb.db, "projects");
   const q =
     user.role === "admin"
-      ? query(col, orderBy("updatedAt", "desc"))
+      ? query(col)
       : user.role === "staff"
       ? query(col, where("assignedStaffId", "==", user.uid))
       : query(col, where("clientId", "==", user.uid));
@@ -477,7 +478,11 @@ export function subscribeProjectsForUser(
     q,
     (snap) => {
       const list = snap.docs.map((d) => ({ ...(d.data() as PcbProject), id: d.id }));
-      list.sort((a, b) => b.updatedAt - a.updatedAt);
+      list.sort(
+        (a, b) =>
+          (Number(b.updatedAt || b.createdAt || 0)) -
+          (Number(a.updatedAt || a.createdAt || 0))
+      );
       cb(list);
     },
     (err) => logSnapshotError("projects", err)
@@ -659,8 +664,8 @@ export function subscribeNotifications(
   const col = collection(fb.db, "notifications");
   const q =
     user.role === "admin"
-      ? query(col, where("recipientRole", "==", "admin"))
-      : query(col, where("recipientUid", "==", user.uid));
+      ? query(col, where("recipientRole", "==", "admin"), limit(80))
+      : query(col, where("recipientUid", "==", user.uid), limit(80));
 
   return onSnapshot(
     q,

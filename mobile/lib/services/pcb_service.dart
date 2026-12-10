@@ -18,7 +18,7 @@ class PcbService {
     final col = _db.collection('projects');
     final Query<Map<String, dynamic>> q;
     if (user.role == 'admin') {
-      q = col.orderBy('updatedAt', descending: true);
+      q = col;
     } else if (user.role == 'staff') {
       q = col.where('assignedStaffId', isEqualTo: user.uid);
     } else {

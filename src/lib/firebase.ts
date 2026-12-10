@@ -43,6 +43,18 @@ export function getFirebaseServices(): {
   if (!cachedApp) {
     cachedApp = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
     cachedAuth = getAuth(cachedApp);
+    if (typeof window !== "undefined") {
+      try {
+        for (let i = window.localStorage.length - 1; i >= 0; i -= 1) {
+          const key = window.localStorage.key(i);
+          if (key && key.startsWith("firestore_")) {
+            window.localStorage.removeItem(key);
+          }
+        }
+      } catch {
+        // Ignore storage cleanup errors
+      }
+    }
     cachedDb = getFirestore(cachedApp);
     cachedStorage = getStorage(cachedApp);
   }

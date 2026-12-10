@@ -200,35 +200,39 @@ export function AppNavbar() {
           <span>TraceSync</span>
         </Link>
 
-        <nav className="site-nav flex items-center gap-2" aria-label="Primary">
-          <button
-            type="button"
-            className="menu-button inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--border-col)] bg-[var(--card)] px-3 text-sm font-medium"
-            popoverTarget={menuId}
-            popoverTargetAction="toggle"
-            aria-controls={menuId}
-          >
-            <Menu className="h-4 w-4" aria-hidden="true" />
-            <span>Menu</span>
-          </button>
+        {isDemoMode || !user ? (
+          <nav className="site-nav flex items-center gap-2" aria-label="Primary">
+            <button
+              type="button"
+              className="menu-button inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--border-col)] bg-[var(--card)] px-3 text-sm font-medium"
+              popoverTarget={menuId}
+              popoverTargetAction="toggle"
+              aria-controls={menuId}
+            >
+              <Menu className="h-4 w-4" aria-hidden="true" />
+              <span>Menu</span>
+            </button>
 
-          <ul ref={menuRef} id={menuId} className="site-menu">
-            {visibleNavItems.map((item) => {
-              const active = pathname === item.href;
-              return (
-                <li key={item.href}>
-                  <Link
-                    href={item.href}
-                    aria-current={active ? "page" : undefined}
-                    className="nav-link-item w-full"
-                  >
-                    <span>{item.label}</span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
+            <ul ref={menuRef} id={menuId} className="site-menu">
+              {visibleNavItems.map((item) => {
+                const active = pathname === item.href;
+                return (
+                  <li key={item.href}>
+                    <Link
+                      href={item.href}
+                      aria-current={active ? "page" : undefined}
+                      className="nav-link-item w-full"
+                    >
+                      <span>{item.label}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+        ) : (
+          <div ref={menuRef as unknown as React.RefObject<HTMLDivElement>} className="hidden" />
+        )}
 
         <div className="flex items-center gap-2">
           {isDemoMode ? (

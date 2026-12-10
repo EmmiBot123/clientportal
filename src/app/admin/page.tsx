@@ -32,6 +32,7 @@ import { GroupCallModal, type OutgoingGroupCallRequest } from "@/components/Grou
 import { ImageGalleryModal } from "@/components/ImageGalleryModal";
 import { MeetingScheduler } from "@/components/MeetingScheduler";
 import { ModalDialog } from "@/components/ModalDialog";
+import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { PcbWorkingOverlay } from "@/components/PcbWorkingOverlay";
 import { ProjectChat } from "@/components/ProjectChat";
 import { ProjectReportButton } from "@/components/ProjectReportButton";
@@ -56,7 +57,6 @@ import {
   subscribeProjectMeetings,
   subscribeProjectMessages,
   subscribeProjectsForUser,
-  subscribeStaffUsers,
   toggleDfmAndShipping,
   updateProjectQuote,
   updateUserRole,
@@ -80,8 +80,11 @@ export default function AdminDashboardPage() {
   const router = useRouter();
   const { user, loading, isDemoMode } = useAuth();
   const [projects, setProjects] = useState<PcbProject[]>([]);
-  const [staffList, setStaffList] = useState<AppUser[]>([]);
   const [allUsers, setAllUsers] = useState<AppUser[]>([]);
+  const staffList = useMemo(
+    () => allUsers.filter((u) => u.role === "staff"),
+    [allUsers]
+  );
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
 
   const [assignTarget, setAssignTarget] = useState<PcbProject | null>(null);
@@ -183,12 +186,10 @@ export default function AdminDashboardPage() {
   useEffect(() => {
     if (!user || user.role !== "admin") return;
     const unsubProj = subscribeProjectsForUser(user, setProjects);
-    const unsubStaff = subscribeStaffUsers(setStaffList);
     const unsubUsers = subscribeAllUsers(setAllUsers);
     const unsubNotifs = subscribeNotifications(user, setNotifications);
     return () => {
       unsubProj();
-      unsubStaff();
       unsubUsers();
       unsubNotifs();
     };
@@ -325,11 +326,16 @@ export default function AdminDashboardPage() {
       <AppNavbar />
       <DemoBanner />
 
-      <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-5 py-8">
+      <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-6 pb-24 sm:px-5 lg:py-8 lg:pb-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="text-xl font-semibold sm:text-2xl">Admin Console</h1>
+          <div>
+            <span className="cred-kicker text-emerald-700">Control Tower</span>
+            <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
+              Admin Console
+            </h1>
+          </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
               onClick={() => {
@@ -338,7 +344,7 @@ export default function AdminDashboardPage() {
                 setNpStaffUid(staffList[0]?.uid || "");
                 setShowNewProjModal(true);
               }}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-700"
+              className="cred-btn-primary"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
               New Project
@@ -346,21 +352,22 @@ export default function AdminDashboardPage() {
             <button
               type="button"
               onClick={() => setShowStandup(true)}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 text-xs font-semibold text-emerald-500 hover:bg-emerald-500/20"
+              className="cred-btn-secondary"
             >
-              <MessageSquare className="h-4 w-4" aria-hidden="true" />
-              Team Standup
+              <MessageSquare className="h-4 w-4 text-emerald-600" aria-hidden="true" />
+              Standup
             </button>
             <button
               type="button"
               onClick={() => setShowTeamCall(true)}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--border-col)] bg-[var(--card)] px-4 text-xs font-semibold hover:bg-[var(--card-muted)]"
+              className="cred-btn-secondary"
             >
-              <Users className="h-4 w-4 text-emerald-500" aria-hidden="true" />
-              Call / Group Call
+              <Users className="h-4 w-4 text-emerald-600" aria-hidden="true" />
+              Calls
             </button>
             <button
               type="button"
+              title="Enable Desktop Alerts"
               onClick={async () => {
                 if (typeof window === "undefined" || !("Notification" in window)) {
                   setDesktopNotifStatus("Desktop notifications are not supported in this browser.");
@@ -373,100 +380,66 @@ export default function AdminDashboardPage() {
                     : "Browser notification permission declined."
                 );
               }}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--border-col)] bg-[var(--card)] px-4 text-xs font-semibold hover:bg-[var(--card-muted)]"
+              className="cred-btn-secondary !px-3"
             >
               <BellRing className="h-4 w-4 text-amber-500" aria-hidden="true" />
-              Enable Desktop Alerts
+              <span className="hidden sm:inline">Alerts</span>
             </button>
           </div>
         </div>
 
         {desktopNotifStatus ? (
-          <p role="status" className="text-xs font-medium text-emerald-500">
+          <p role="status" className="text-xs font-medium text-emerald-600">
             {desktopNotifStatus}
           </p>
         ) : null}
 
-        {unreadAlerts.length > 0 ? (
-          <section
-            aria-label="Unread admin alerts"
-            className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4"
-          >
-            <div className="flex items-center gap-2 text-sm font-bold text-amber-500">
-              <BellRing className="h-4 w-4 animate-bounce" aria-hidden="true" />
-              <span>{unreadAlerts.length} Unread Request Alert(s)</span>
-            </div>
-            <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {unreadAlerts.slice(0, 4).map((alert) => (
-                <li
-                  key={alert.id}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-col)] bg-[var(--card)] p-3 text-xs"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate font-semibold">{alert.title}</p>
-                    <p className="truncate text-[var(--fg-muted)]">{alert.body}</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => void markNotificationRead(alert.id)}
-                    className="shrink-0 rounded-lg border border-[var(--border-col)] px-2.5 py-1 font-medium hover:bg-[var(--card-muted)]"
-                  >
-                    Dismiss
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
-
-        <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-4">
-            <span className="text-xs font-medium text-[var(--fg-muted)]">
-              Total Requests
-            </span>
-            <p className="mt-1.5 text-2xl font-semibold">{projects.length}</p>
+        <section className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+          <div className="cred-card p-5">
+            <span className="cred-kicker">Total Requests</span>
+            <p className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900">
+              {projects.length}
+            </p>
           </div>
-          <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-4">
-            <span className="text-xs font-medium text-[var(--fg-muted)]">
-              Awaiting Assignment
-            </span>
-            <p className="mt-1.5 text-2xl font-semibold">{unassignedCount}</p>
+          <div className="cred-card p-5">
+            <span className="cred-kicker">Awaiting Assignment</span>
+            <p className="mt-2 text-2xl font-extrabold tracking-tight text-amber-600">
+              {unassignedCount}
+            </p>
           </div>
-          <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-4">
-            <span className="text-xs font-medium text-[var(--fg-muted)]">
-              Completed Boards
-            </span>
-            <p className="mt-1.5 text-2xl font-semibold">{completedCount}</p>
+          <div className="cred-card p-5">
+            <span className="cred-kicker">Completed Boards</span>
+            <p className="mt-2 text-2xl font-extrabold tracking-tight text-emerald-600">
+              {completedCount}
+            </p>
           </div>
-          <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-4">
-            <span className="text-xs font-medium text-[var(--fg-muted)]">
-              Quoted Pipeline
-            </span>
-            <p className="mt-1.5 text-2xl font-semibold">
+          <div className="cred-card p-5">
+            <span className="cred-kicker">Quoted Pipeline</span>
+            <p className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900">
               {totalQuotedRevenue.toLocaleString()}
             </p>
           </div>
         </section>
 
-        <nav
-          aria-label="Admin sections"
-          className="flex items-center gap-1 border-b border-[var(--border-col)]"
-        >
+        <nav aria-label="Admin sections" className="cred-tab-bar w-fit">
           {(
             [
-              { id: "requests", label: `Requests (${projects.length})` },
+              { id: "requests", label: `Projects (${projects.length})` },
               { id: "team", label: `Team & Roles (${allUsers.length})` },
-              { id: "activity", label: "Activity Log" },
+              {
+                id: "activity",
+                label:
+                  unreadAlerts.length > 0
+                    ? `Activity & Alerts (${unreadAlerts.length})`
+                    : "Activity & Alerts",
+              },
             ] as const
           ).map((t) => (
             <button
               key={t.id}
               type="button"
               onClick={() => setAdminTab(t.id)}
-              className={`border-b-2 px-4 py-2.5 text-sm font-medium transition ${adminTab === t.id
-                  ? "border-emerald-500 text-[var(--fg)]"
-                  : "border-transparent text-[var(--fg-muted)] hover:text-[var(--fg)]"
-                }`}
+              className={`cred-tab-pill ${adminTab === t.id ? "is-active" : ""}`}
             >
               {t.label}
             </button>
@@ -474,212 +447,200 @@ export default function AdminDashboardPage() {
         </nav>
 
         {adminTab === "requests" ? (
-          <div className="space-y-6">
-            <section className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--fg-muted)]">
-                  Pipeline Stage Distribution
-                </h2>
-                <span className="text-xs text-[var(--fg-muted)]">
-                  {projects.filter((p) => p.quoteStatus === "accepted").length} quotes accepted •{" "}
-                  {projects.filter((p) => p.pcbSpecs.urgency === "Express").length} express
-                </span>
-              </div>
-              <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="cred-detail-enter space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setFilterStage("all")}
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                    filterStage === "all"
+                      ? "bg-slate-900 text-white shadow-sm"
+                      : "border border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+                  }`}
+                >
+                  All ({projects.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFilterStage(filterStage === "unassigned" ? "all" : "unassigned")}
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                    filterStage === "unassigned"
+                      ? "bg-amber-600 text-white shadow-sm"
+                      : "border border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+                  }`}
+                >
+                  Unassigned ({unassignedCount})
+                </button>
                 {PCB_STAGES.map((stage) => {
                   const count = projects.filter((p) => p.stage === stage).length;
-                  const pct = projects.length > 0 ? Math.round((count / projects.length) * 100) : 0;
+                  if (count === 0 && filterStage !== stage) return null;
                   return (
                     <button
                       key={stage}
                       type="button"
                       onClick={() => setFilterStage(filterStage === stage ? "all" : stage)}
-                      className={`rounded-lg border p-2.5 text-left transition ${filterStage === stage
-                          ? "border-emerald-500 bg-emerald-500/10"
-                          : "border-[var(--border-col)] bg-[var(--card-muted)]/35 hover:border-[var(--brand)]"
-                        }`}
+                      className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                        filterStage === stage
+                          ? "bg-emerald-600 text-white shadow-sm"
+                          : "border border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+                      }`}
                     >
-                      <p className="truncate text-[11px] font-medium text-[var(--fg-muted)]">{stage}</p>
-                      <p className="mt-1 text-lg font-semibold">
-                        {count}{" "}
-                        <span className="text-[11px] font-normal text-[var(--fg-muted)]">({pct}%)</span>
-                      </p>
+                      {stage} ({count})
                     </button>
                   );
                 })}
               </div>
-            </section>
 
-            <section className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 id={tableCaptionId} className="text-base font-semibold">
-                  PCB Work Requests
-                </h2>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <search className="relative">
-                    <Search
-                      className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--fg-muted)]"
-                      aria-hidden="true"
-                    />
-                    <input
-                      type="search"
-                      aria-label="Search PCB projects"
-                      placeholder="Search project, client, staff..."
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      className="aron-input !min-h-[40px] !w-56 !pl-9 text-xs"
-                    />
-                  </search>
-                  <label htmlFor="stage-filter" className="text-xs font-semibold text-[var(--fg-muted)]">
-                    Filter:
-                  </label>
-                  <select
-                    id="stage-filter"
-                    value={filterStage}
-                    onChange={(e) => setFilterStage(e.target.value)}
-                    className="aron-select !min-h-[40px] !w-auto text-sm"
-                  >
-                    <option value="all">All Requests</option>
-                    <option value="unassigned">Unassigned Only</option>
-                    <option value="Request Submitted">Request Submitted</option>
-                    <option value="Assigned">Assigned</option>
-                    <option value="Schematic & PCB Layout">Schematic &amp; PCB Layout</option>
-                    <option value="Fabrication & Assembly">Fabrication &amp; Assembly</option>
-                    <option value="QC & Testing">QC &amp; Testing</option>
-                    <option value="Completed">Completed</option>
-                  </select>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const rows = [
-                        ["ID", "Title", "Client", "Email", "Stage", "Staff", "Quote", "QuoteStatus", "Urgency", "Quantity", "Created"],
-                        ...filteredProjects.map((p) => [
-                          p.id,
-                          p.title,
-                          p.clientName,
-                          p.clientEmail,
-                          p.stage,
-                          p.assignedStaffName || "Unassigned",
-                          p.quotedAmount !== undefined ? `${p.currency || "INR"} ${p.quotedAmount}` : "",
-                          p.quoteStatus || "pending",
-                          p.pcbSpecs.urgency,
-                          String(p.pcbSpecs.quantity),
-                          new Date(p.createdAt).toISOString(),
-                        ]),
-                      ];
-                      const csv = rows
-                        .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","))
-                        .join("\n");
-                      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-                      const url = URL.createObjectURL(blob);
-                      const a = document.createElement("a");
-                      a.href = url;
-                      a.download = `aronlabz-projects-${new Date().toISOString().slice(0, 10)}.csv`;
-                      a.click();
-                      URL.revokeObjectURL(url);
-                    }}
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[var(--border-col)] bg-[var(--card)] px-3 text-xs font-medium hover:bg-[var(--card-muted)]"
-                  >
-                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                    Export CSV
-                  </button>
-                </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <search className="relative">
+                  <Search
+                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="search"
+                    aria-label="Search PCB projects"
+                    placeholder="Search project, client, staff..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="aron-input !min-h-[40px] !w-56 !rounded-xl !pl-9 text-xs"
+                  />
+                </search>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const rows = [
+                      ["ID", "Title", "Client", "Email", "Stage", "Staff", "Quote", "QuoteStatus", "Urgency", "Quantity", "Created"],
+                      ...filteredProjects.map((p) => [
+                        p.id,
+                        p.title,
+                        p.clientName,
+                        p.clientEmail,
+                        p.stage,
+                        p.assignedStaffName || "Unassigned",
+                        p.quotedAmount !== undefined ? `${p.currency || "INR"} ${p.quotedAmount}` : "",
+                        p.quoteStatus || "pending",
+                        p.pcbSpecs.urgency,
+                        String(p.pcbSpecs.quantity),
+                        new Date(p.createdAt).toISOString(),
+                      ]),
+                    ];
+                    const csv = rows
+                      .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","))
+                      .join("\n");
+                    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement("a");
+                    a.href = url;
+                    a.download = `aronlabz-projects-${new Date().toISOString().slice(0, 10)}.csv`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                  }}
+                  className="cred-btn-secondary !min-h-[40px] !px-3.5 text-xs"
+                >
+                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                  Export CSV
+                </button>
               </div>
+            </div>
 
+            {filteredProjects.length === 0 ? (
+              <div className="cred-card p-12 text-center text-sm text-slate-500">
+                No matching PCB requests found.
+              </div>
+            ) : (
               <div
-                tabIndex={0}
-                role="region"
                 aria-labelledby={tableCaptionId}
-                className="table-wrapper aron-scroll"
+                className="grid grid-cols-1 gap-3.5 md:grid-cols-2"
               >
-                <table className="aron-table">
-                  <thead>
-                    <tr>
-                      <th scope="col">Project</th>
-                      <th scope="col">Client</th>
-                      <th scope="col">Specs</th>
-                      <th scope="col">Stage</th>
-                      <th scope="col">Assigned Staff</th>
-                      <th scope="col">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredProjects.length === 0 ? (
-                      <tr>
-                        <td colSpan={6} className="py-10 text-center text-sm text-[var(--fg-muted)]">
-                          No matching PCB requests found.
-                        </td>
-                      </tr>
-                    ) : (
-                      filteredProjects.map((proj) => (
-                        <tr key={proj.id}>
-                          <th scope="row">
-                            <div className="font-semibold">{proj.title}</div>
-                            <div className="mt-0.5 font-mono text-xs text-[var(--fg-muted)]">
-                              {proj.id}
-                            </div>
-                          </th>
-                          <td data-label="Client">
-                            <div className="text-sm font-medium">{proj.clientName}</div>
-                            <div className="text-xs text-[var(--fg-muted)]">{proj.clientEmail}</div>
-                          </td>
-                          <td data-label="Specs" className="text-xs">
-                            {proj.pcbSpecs.layers} • {proj.pcbSpecs.dimensionsMm} • Qty{" "}
-                            {proj.pcbSpecs.quantity}
-                          </td>
-                          <td data-label="Stage">
-                            <span className="inline-flex rounded-full bg-emerald-500/15 px-2.5 py-1 text-xs font-semibold text-emerald-500">
-                              {proj.stage}
-                            </span>
-                          </td>
-                          <td data-label="Assigned Staff" className="text-sm">
-                            {proj.assignedStaffName || (
-                              <span className="font-medium text-amber-500">Unassigned</span>
-                            )}
-                          </td>
-                          <td data-label="Actions">
-                            <div className="flex flex-wrap gap-2">
-                              <button
-                                type="button"
-                                onClick={() => openAssignModal(proj)}
-                                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-700"
-                              >
-                                <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
-                                {proj.assignedStaffId ? "Reassign" : "Assign Staff"}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => openInspectProject(proj, "all")}
-                                className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-[var(--border-col)] px-3 text-xs font-medium hover:bg-[var(--card-muted)]"
-                              >
-                                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                                Inspect
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => openInspectProject(proj, "chat")}
-                                className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/10 px-3 text-xs font-medium text-sky-600 hover:bg-sky-500/20 dark:text-sky-400"
-                              >
-                                <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                                Chat
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
+                <span id={tableCaptionId} className="sr-only">
+                  PCB Work Requests
+                </span>
+                {filteredProjects.map((proj) => (
+                  <article
+                    key={proj.id}
+                    className="cred-card cred-project-tile flex flex-col justify-between gap-4 p-5"
+                  >
+                    <div className="space-y-2.5">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <h3 className="truncate text-base font-extrabold tracking-tight text-slate-900">
+                            {proj.title}
+                          </h3>
+                          <p className="mt-0.5 truncate text-xs text-slate-500">
+                            {proj.clientName} • {proj.clientEmail}
+                          </p>
+                        </div>
+                        <span className="shrink-0 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
+                          {proj.stage}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+                        <span className="rounded-lg bg-slate-100 px-2.5 py-1 font-medium">
+                          {proj.pcbSpecs.layers}
+                        </span>
+                        <span className="rounded-lg bg-slate-100 px-2.5 py-1 font-medium">
+                          {proj.pcbSpecs.dimensionsMm}
+                        </span>
+                        <span className="rounded-lg bg-slate-100 px-2.5 py-1 font-medium">
+                          Qty {proj.pcbSpecs.quantity}
+                        </span>
+                        {proj.assignedStaffName ? (
+                          <span className="rounded-lg bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-700">
+                            Eng: {proj.assignedStaffName}
+                          </span>
+                        ) : (
+                          <span className="rounded-lg bg-amber-50 px-2.5 py-1 font-semibold text-amber-700">
+                            Unassigned
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                      <span className="font-mono text-[11px] text-slate-400">
+                        {proj.id.slice(0, 12)}
+                      </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => openAssignModal(proj)}
+                          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-slate-900 px-3 text-xs font-bold text-white transition hover:bg-emerald-600"
+                        >
+                          <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                          {proj.assignedStaffId ? "Reassign" : "Assign"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openInspectProject(proj, "all")}
+                          className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50"
+                        >
+                          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                          Inspect
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openInspectProject(proj, "chat")}
+                          className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-xs font-bold text-emerald-700 transition hover:bg-emerald-100"
+                        >
+                          <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                          Chat
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                ))}
               </div>
-            </section>
+            )}
           </div>
         ) : null}
 
         {adminTab === "team" ? (
-          <div className="space-y-6">
+          <div className="cred-detail-enter space-y-6">
             {staffWorkload.length > 0 ? (
-              <section className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-5">
+              <section className="cred-card p-6">
                 <h2 className="text-sm font-semibold text-[var(--fg)]">
                   Engineer Active Workload
                 </h2>
@@ -706,8 +667,8 @@ export default function AdminDashboardPage() {
               </section>
             ) : null}
 
-            <section className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-5">
-              <h2 className="text-base font-semibold">
+            <section className="cred-card p-6">
+              <h2 className="text-base font-extrabold tracking-tight text-slate-900">
                 Team &amp; Role Management ({allUsers.length})
               </h2>
               <p className="mt-1 text-xs text-[var(--fg-muted)]">
@@ -971,40 +932,45 @@ export default function AdminDashboardPage() {
                   .map((member) => (
                     <div
                       key={member.uid}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-col)] bg-[var(--card-muted)]/40 p-3.5"
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 transition hover:border-slate-300 hover:bg-white"
                     >
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedMemberForProjects(member)}
-                            className="truncate text-left text-sm font-semibold hover:text-emerald-600 hover:underline"
-                          >
-                            {member.name}
-                          </button>
-                          <span className="rounded bg-[var(--card)] px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[var(--fg-muted)]">
-                            {member.role}
-                          </span>
-                          {member.role === "staff" && member.specialty ? (
-                            <span className="rounded bg-sky-500/15 px-2 py-0.5 text-[10px] font-semibold text-sky-400">
-                              {member.specialty}
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-900 text-xs font-extrabold text-white">
+                          {(member.name || "U").slice(0, 2).toUpperCase()}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedMemberForProjects(member)}
+                              className="truncate text-left text-sm font-bold text-slate-900 hover:text-emerald-600 hover:underline"
+                            >
+                              {member.name}
+                            </button>
+                            <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold uppercase text-slate-600 ring-1 ring-slate-200">
+                              {member.role}
                             </span>
-                          ) : null}
-                          <span
-                            className={`rounded px-1.5 py-0.5 text-[10px] font-semibold capitalize ${member.availability === "in_call"
-                                ? "bg-amber-500/15 text-amber-500"
-                                : member.availability === "busy"
-                                  ? "bg-red-500/15 text-red-400"
-                                  : "bg-emerald-500/10 text-emerald-400"
-                              }`}
-                          >
-                            {(member.availability || "available").replace("_", " ")}
-                          </span>
+                            {member.role === "staff" && member.specialty ? (
+                              <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-sky-700">
+                                {member.specialty}
+                              </span>
+                            ) : null}
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[10px] font-bold capitalize ${member.availability === "in_call"
+                                  ? "bg-amber-50 text-amber-700"
+                                  : member.availability === "busy"
+                                    ? "bg-red-50 text-red-700"
+                                    : "bg-emerald-50 text-emerald-700"
+                                }`}
+                            >
+                              {(member.availability || "available").replace("_", " ")}
+                            </span>
+                          </div>
+                          <p className="truncate text-xs text-slate-500">
+                            {member.username ? `@${member.username}` : member.email} {member.specialty ? `• ${member.specialty}` : ""}
+                            {member.dateOfBirth ? ` • DOB: ${member.dateOfBirth}` : ""}
+                          </p>
                         </div>
-                        <p className="truncate text-xs text-[var(--fg-muted)]">
-                          {member.username ? `@${member.username}` : member.email} {member.specialty ? `• ${member.specialty}` : ""}
-                          {member.dateOfBirth ? ` • DOB: ${member.dateOfBirth}` : ""}
-                        </p>
                       </div>
                       <div className="flex items-center gap-2">
                         {member.role === "staff" && !isDemoMode ? (
@@ -1081,7 +1047,40 @@ export default function AdminDashboardPage() {
         ) : null}
 
         {adminTab === "activity" ? (
-          <section className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-5">
+          <div className="cred-detail-enter space-y-5">
+            {unreadAlerts.length > 0 ? (
+              <section
+                aria-label="Unread admin alerts"
+                className="cred-card border-amber-200 bg-amber-50/70 p-5"
+              >
+                <div className="flex items-center gap-2 text-sm font-extrabold text-amber-800">
+                  <BellRing className="h-4 w-4" aria-hidden="true" />
+                  <span>{unreadAlerts.length} Unread Request Alert(s)</span>
+                </div>
+                <ul className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  {unreadAlerts.map((alert) => (
+                    <li
+                      key={alert.id}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-white p-3.5 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate font-bold text-slate-900">{alert.title}</p>
+                        <p className="truncate text-slate-500">{alert.body}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void markNotificationRead(alert.id)}
+                        className="shrink-0 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 font-semibold text-slate-700 hover:bg-slate-100"
+                      >
+                        Dismiss
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+
+            <section className="cred-card p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-bold">Audit Log &amp; Global Activity Feed</h2>
@@ -1158,6 +1157,7 @@ export default function AdminDashboardPage() {
               })()}
             </ul>
           </section>
+          </div>
         ) : null}
       </main>
 
@@ -1999,6 +1999,31 @@ export default function AdminDashboardPage() {
           <TeamStandupPanel currentUser={user} projects={projects} />
         </ModalDialog>
       ) : null}
+
+      <MobileBottomNav
+        tabs={[
+          { id: "requests", label: "Projects", icon: "projects" },
+          { id: "team", label: "Team", icon: "team" },
+          { id: "standup", label: "Standup", icon: "standup" },
+          { id: "calls", label: "Calls", icon: "calls" },
+          {
+            id: "activity",
+            label: "Alerts",
+            icon: "alerts",
+            badge: unreadAlerts.length,
+          },
+        ]}
+        activeTab={adminTab}
+        onSelect={(id) => {
+          if (id === "standup") {
+            setShowStandup(true);
+          } else if (id === "calls") {
+            setShowTeamCall(true);
+          } else if (id === "requests" || id === "team" || id === "activity") {
+            setAdminTab(id);
+          }
+        }}
+      />
     </div>
   );
 }

@@ -10,10 +10,7 @@ const nextConfig: NextConfig = {
         basePath: "/clientportal",
         trailingSlash: true,
       }
-    : {
-        cacheComponents: true,
-        partialPrefetching: true,
-      }),
+    : {}),
   images: {
     unoptimized: true,
   },

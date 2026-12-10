@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  ArrowLeft,
   CircuitBoard,
   Image as ImageIcon,
   MessageSquare,
@@ -21,6 +22,8 @@ import { DfmChecklistCard } from "@/components/DfmChecklistCard";
 import { GroupCallModal, type OutgoingGroupCallRequest } from "@/components/GroupCallModal";
 import { ImageGalleryModal } from "@/components/ImageGalleryModal";
 import { MeetingScheduler } from "@/components/MeetingScheduler";
+import { MobileAlertsView } from "@/components/MobileAlertsView";
+import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { PcbWorkingOverlay } from "@/components/PcbWorkingOverlay";
 import { ProjectChat } from "@/components/ProjectChat";
 import { ProjectReportButton } from "@/components/ProjectReportButton";
@@ -30,6 +33,8 @@ import { TeamCallModal } from "@/components/TeamCallModal";
 import { useAuth } from "@/context/AuthContext";
 import { getDashboardRoute } from "@/lib/role-routing";
 import {
+  markAllNotificationsRead,
+  markNotificationRead,
   markProjectNotificationsRead,
   sendProjectMessage,
   subscribeAllUsers,
@@ -70,6 +75,8 @@ export default function ClientPortalPage() {
   const [outgoingGroup, setOutgoingGroup] = useState<OutgoingGroupCallRequest | null>(null);
   const [showTeamCall, setShowTeamCall] = useState(false);
   const [activeTab, setActiveTab] = useState<"stages" | "dfm" | "photos" | "chat" | "calls">("stages");
+  const [mobileTab, setMobileTab] = useState<"projects" | "alerts">("projects");
+  const [mobileShowDetail, setMobileShowDetail] = useState(false);
 
   useEffect(() => {
     if (isDemoMode || loading) return;
@@ -209,39 +216,45 @@ export default function ClientPortalPage() {
       <AppNavbar />
       <DemoBanner />
 
-      <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-5 py-8">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+      <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-6 pb-24 sm:px-5 lg:py-8 lg:pb-8">
+        <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="text-xl font-semibold sm:text-2xl">Client Portal</h1>
-            <span className="text-xs text-[var(--fg-muted)]">
-              Track project status, stage progress, and engineering updates
+            <span className="cred-kicker text-emerald-700">Workspace</span>
+            <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
+              Client Portal
+            </h1>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 font-bold text-slate-800 shadow-xs">
+              {activeProjectsCount} Active
             </span>
+            <span className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 font-bold text-emerald-700 shadow-xs">
+              {completedProjectsCount} Completed
+            </span>
+            {totalQuotedAmount > 0 ? (
+              <span className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 font-bold text-slate-700 shadow-xs">
+                Quoted: {totalQuotedAmount.toLocaleString()}
+              </span>
+            ) : null}
           </div>
         </div>
 
-        <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-4">
-            <span className="text-xs font-medium text-[var(--fg-muted)]">Active Projects</span>
-            <p className="mt-1 text-2xl font-semibold">{activeProjectsCount}</p>
-          </div>
-          <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-4">
-            <span className="text-xs font-medium text-[var(--fg-muted)]">Completed Boards</span>
-            <p className="mt-1 text-2xl font-semibold">{completedProjectsCount}</p>
-          </div>
-          <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-4">
-            <span className="text-xs font-medium text-[var(--fg-muted)]">Unread Updates</span>
-            <p className="mt-1 text-2xl font-semibold">{unreadNotifsCount}</p>
-          </div>
-          <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-4">
-            <span className="text-xs font-medium text-[var(--fg-muted)]">Total Quoted</span>
-            <p className="mt-1 text-2xl font-semibold">
-              {totalQuotedAmount > 0 ? totalQuotedAmount.toLocaleString() : "—"}
-            </p>
-          </div>
-        </section>
+        {mobileTab === "alerts" ? (
+          <MobileAlertsView
+            notifications={notifications}
+            onMarkRead={(id) => void markNotificationRead(id)}
+            onMarkAllRead={() => void markAllNotificationsRead(notifications)}
+            onOpenProject={(pid) => {
+              setSelectedId(pid);
+              setMobileTab("projects");
+              setMobileShowDetail(true);
+            }}
+          />
+        ) : null}
 
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <aside className="space-y-3 lg:col-span-4">
+        <div className={`grid grid-cols-1 gap-6 lg:grid-cols-12 ${mobileTab === "alerts" ? "hidden lg:grid" : ""}`}>
+          <aside className={`space-y-3 lg:col-span-4 ${mobileShowDetail ? "hidden lg:block" : ""}`}>
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--fg-muted)]">
                 Projects ({filteredProjects.length})
@@ -290,7 +303,10 @@ export default function ClientPortalPage() {
                     <button
                       key={p.id}
                       type="button"
-                      onClick={() => setSelectedId(p.id)}
+                      onClick={() => {
+                        setSelectedId(p.id);
+                        setMobileShowDetail(true);
+                      }}
                       className={`cred-card cred-project-tile w-full p-4 text-start transition ${active
                         ? "!border-slate-900 ring-2 ring-slate-900/10"
                         : "hover:!border-slate-400"
@@ -333,9 +349,17 @@ export default function ClientPortalPage() {
             )}
           </aside>
 
-          <section className="space-y-6 lg:col-span-8">
+          <section className={`space-y-6 lg:col-span-8 ${!mobileShowDetail ? "hidden lg:block" : ""}`}>
             {selectedProject ? (
               <div key={selectedProject.id} className="cred-detail-enter space-y-6">
+                <button
+                  type="button"
+                  onClick={() => setMobileShowDetail(false)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-800 shadow-sm lg:hidden"
+                >
+                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                  All Projects
+                </button>
                 <div className="cred-card p-6">
                   <div className="flex flex-wrap items-start justify-between gap-4">
                     <div>
@@ -373,10 +397,10 @@ export default function ClientPortalPage() {
                             callType: "audio",
                           });
                         }}
-                        className="cred-btn-secondary disabled:cursor-not-allowed disabled:opacity-50"
+                        className="cred-btn-secondary !min-h-[38px] !px-3 text-xs disabled:cursor-not-allowed disabled:opacity-50"
                       >
-                        <Phone className="h-4 w-4 text-emerald-600" aria-hidden="true" />
-                        Voice Call Staff
+                        <Phone className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+                        Voice Call
                       </button>
                       <button
                         type="button"
@@ -390,18 +414,18 @@ export default function ClientPortalPage() {
                             callType: "video",
                           });
                         }}
-                        className="cred-btn-primary disabled:cursor-not-allowed disabled:opacity-50"
+                        className="cred-btn-primary !min-h-[38px] !px-3 text-xs disabled:cursor-not-allowed disabled:opacity-50"
                       >
-                        <Video className="h-4 w-4" aria-hidden="true" />
-                        Video &amp; Screen Call
+                        <Video className="h-3.5 w-3.5" aria-hidden="true" />
+                        Video Call
                       </button>
                       <button
                         type="button"
                         onClick={() => setShowTeamCall(true)}
-                        className="cred-btn-secondary"
+                        className="cred-btn-secondary !min-h-[38px] !px-3 text-xs"
                       >
-                        <Users className="h-4 w-4 text-emerald-600" aria-hidden="true" />
-                        Call Admin / Group
+                        <Users className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+                        Admin / Group
                       </button>
                       <ProjectReportButton project={selectedProject} images={images} />
                     </div>
@@ -705,6 +729,28 @@ export default function ClientPortalPage() {
           onStartGroupCall={setOutgoingGroup}
         />
       ) : null}
+
+      <MobileBottomNav
+        tabs={[
+          { id: "projects", label: "Projects", icon: "projects" },
+          { id: "calls", label: "Calls", icon: "calls" },
+          {
+            id: "alerts",
+            label: "Alerts",
+            icon: "alerts",
+            badge: unreadNotifsCount,
+          },
+        ]}
+        activeTab={mobileTab}
+        onSelect={(id) => {
+          if (id === "calls") {
+            setShowTeamCall(true);
+          } else if (id === "projects" || id === "alerts") {
+            setMobileTab(id);
+            if (id === "projects") setMobileShowDetail(false);
+          }
+        }}
+      />
     </div>
   );
 }

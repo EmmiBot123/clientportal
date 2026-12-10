@@ -19,7 +19,7 @@ import {
   updatePassword,
   updateProfile,
 } from "firebase/auth";
-import { doc, getDoc, onSnapshot, setDoc, updateDoc } from "firebase/firestore";
+import { doc, onSnapshot, setDoc, updateDoc } from "firebase/firestore";
 import {
   getDemoCurrentUid,
   readDemoDb,
@@ -99,23 +99,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       try {
         const userRef = doc(fb.db, "users", fbUser.uid);
-        if (!isSigningUpRef.current) {
-          const snap = await getDoc(userRef);
-          if (!snap.exists()) {
-            await firebaseSignOut(fb.auth);
-            setUser(null);
-            setLoading(false);
-            return;
-          }
-        }
-
         unsubProfile = onSnapshot(
           userRef,
-          (profileSnap) => {
+          async (profileSnap) => {
             if (profileSnap.exists()) {
               setUser(profileSnap.data() as AppUser);
+              setLoading(false);
+            } else if (!isSigningUpRef.current) {
+              await firebaseSignOut(fb.auth);
+              setUser(null);
+              setLoading(false);
             }
-            setLoading(false);
           },
           () => {
             setLoading(false);

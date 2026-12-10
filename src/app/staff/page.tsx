@@ -4,6 +4,7 @@ import React, { useEffect, useId, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  ArrowLeft,
   CheckCircle2,
   ImagePlus,
   Layers,
@@ -25,17 +26,21 @@ import { DfmChecklistCard } from "@/components/DfmChecklistCard";
 import { GroupCallModal, type OutgoingGroupCallRequest } from "@/components/GroupCallModal";
 import { ImageGalleryModal } from "@/components/ImageGalleryModal";
 import { MeetingScheduler } from "@/components/MeetingScheduler";
+import { MobileAlertsView } from "@/components/MobileAlertsView";
+import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { ModalDialog } from "@/components/ModalDialog";
 import { PcbWorkingOverlay } from "@/components/PcbWorkingOverlay";
 import { ProjectChat } from "@/components/ProjectChat";
 import { ProjectReportButton } from "@/components/ProjectReportButton";
 import { ShippingTrackerCard } from "@/components/ShippingTrackerCard";
-import { StageTimeline } from "@/components/StageTimeline";
+import { getStageProgressPercent, StageTimeline } from "@/components/StageTimeline";
 import { TeamCallModal } from "@/components/TeamCallModal";
 import { TeamStandupPanel } from "@/components/TeamStandupPanel";
 import { useAuth } from "@/context/AuthContext";
 import { getDashboardRoute } from "@/lib/role-routing";
 import {
+  markAllNotificationsRead,
+  markNotificationRead,
   markProjectNotificationsRead,
   subscribeAllUsers,
   subscribeNotifications,
@@ -80,6 +85,8 @@ export default function StaffWorkspacePage() {
   const [showTeamCall, setShowTeamCall] = useState(false);
   const [showStandup, setShowStandup] = useState(false);
   const [activeTab, setActiveTab] = useState<"stage" | "dfm" | "photos" | "chat" | "calls">("stage");
+  const [mobileTab, setMobileTab] = useState<"projects" | "alerts">("projects");
+  const [mobileShowDetail, setMobileShowDetail] = useState(false);
   const [projectSearch, setProjectSearch] = useState("");
   const [newCustomStage, setNewCustomStage] = useState("");
   const [savingStages, setSavingStages] = useState(false);
@@ -292,7 +299,7 @@ export default function StaffWorkspacePage() {
       <AppNavbar />
       <DemoBanner />
 
-      <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-5 py-8">
+      <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-6 pb-24 sm:px-5 lg:py-8 lg:pb-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <span className="cred-kicker">Engineering Desk</span>
@@ -367,8 +374,21 @@ export default function StaffWorkspacePage() {
           </div>
         </section>
 
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <aside className="space-y-3 lg:col-span-4">
+        {mobileTab === "alerts" ? (
+          <MobileAlertsView
+            notifications={notifications}
+            onMarkRead={(id) => void markNotificationRead(id)}
+            onMarkAllRead={() => void markAllNotificationsRead(notifications)}
+            onOpenProject={(pid) => {
+              setSelectedId(pid);
+              setMobileTab("projects");
+              setMobileShowDetail(true);
+            }}
+          />
+        ) : null}
+
+        <div className={`grid grid-cols-1 gap-6 lg:grid-cols-12 ${mobileTab === "alerts" ? "hidden lg:grid" : ""}`}>
+          <aside className={`space-y-3 lg:col-span-4 ${mobileShowDetail ? "hidden lg:block" : ""}`}>
             <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--fg-muted)]">
               Assigned Projects ({projects.length})
             </h2>
@@ -407,6 +427,7 @@ export default function StaffWorkspacePage() {
                           setSelectedId(p.id);
                           setNextStage(p.stage);
                           setImageStage(p.stage);
+                          setMobileShowDetail(true);
                         }}
                         className={`cred-card cred-project-tile w-full p-4 text-start transition ${active
                           ? "!border-slate-900 ring-2 ring-slate-900/10"
@@ -425,12 +446,20 @@ export default function StaffWorkspacePage() {
                           Client: {p.clientName} • {p.pcbSpecs.layers}
                         </p>
                         <div className="mt-3 flex items-center justify-between text-xs">
-                          <span className="rounded-md bg-emerald-500/15 px-2 py-0.5 font-semibold text-emerald-500">
+                          <span className="rounded-md bg-emerald-500/15 px-2 py-0.5 font-semibold text-emerald-700">
                             {p.stage}
                           </span>
-                          <span className="text-[var(--fg-muted)]">
-                            Qty {p.pcbSpecs.quantity}
+                          <span className="font-extrabold text-emerald-700">
+                            {getStageProgressPercent(p.stage, p.customStages)}%
                           </span>
+                        </div>
+                        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                          <div
+                            className="h-full rounded-full bg-emerald-600 transition-all duration-300"
+                            style={{
+                              width: `${getStageProgressPercent(p.stage, p.customStages)}%`,
+                            }}
+                          />
                         </div>
                       </button>
                     );
@@ -439,9 +468,17 @@ export default function StaffWorkspacePage() {
             )}
           </aside>
 
-          <section className="space-y-6 lg:col-span-8">
+          <section className={`space-y-6 lg:col-span-8 ${!mobileShowDetail ? "hidden lg:block" : ""}`}>
             {selectedProject ? (
               <div key={selectedProject.id} className="cred-detail-enter space-y-6">
+                <button
+                  type="button"
+                  onClick={() => setMobileShowDetail(false)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-800 shadow-sm lg:hidden"
+                >
+                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                  All Projects
+                </button>
                 <div className="cred-card p-6">
                   <div className="flex flex-wrap items-start justify-between gap-4">
                     <div>
@@ -472,10 +509,10 @@ export default function StaffWorkspacePage() {
                             callType: "audio",
                           })
                         }
-                        className="cred-btn-secondary"
+                        className="cred-btn-secondary !min-h-[38px] !px-3 text-xs"
                       >
-                        <Phone className="h-4 w-4 text-emerald-600" aria-hidden="true" />
-                        Voice Call Client
+                        <Phone className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+                        Voice Call
                       </button>
                       <button
                         type="button"
@@ -487,18 +524,18 @@ export default function StaffWorkspacePage() {
                             callType: "video",
                           })
                         }
-                        className="cred-btn-primary"
+                        className="cred-btn-primary !min-h-[38px] !px-3 text-xs"
                       >
-                        <Video className="h-4 w-4" aria-hidden="true" />
-                        Video / Screen Share
+                        <Video className="h-3.5 w-3.5" aria-hidden="true" />
+                        Video Call
                       </button>
                       <button
                         type="button"
                         onClick={() => setShowTeamCall(true)}
-                        className="cred-btn-secondary"
+                        className="cred-btn-secondary !min-h-[38px] !px-3 text-xs"
                       >
-                        <Users className="h-4 w-4 text-emerald-600" aria-hidden="true" />
-                        Group / Team Call
+                        <Users className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+                        Team Call
                       </button>
                       <ProjectReportButton project={selectedProject} images={images} />
                       <button
@@ -954,6 +991,31 @@ export default function StaffWorkspacePage() {
           <TeamStandupPanel currentUser={user} projects={projects} />
         </ModalDialog>
       ) : null}
+
+      <MobileBottomNav
+        tabs={[
+          { id: "projects", label: "Projects", icon: "projects" },
+          { id: "standup", label: "Standup", icon: "standup" },
+          { id: "calls", label: "Calls", icon: "calls" },
+          {
+            id: "alerts",
+            label: "Alerts",
+            icon: "alerts",
+            badge: notifications.filter((n) => !n.read).length,
+          },
+        ]}
+        activeTab={mobileTab}
+        onSelect={(id) => {
+          if (id === "standup") {
+            setShowStandup(true);
+          } else if (id === "calls") {
+            setShowTeamCall(true);
+          } else if (id === "projects" || id === "alerts") {
+            setMobileTab(id);
+            if (id === "projects") setMobileShowDetail(false);
+          }
+        }}
+      />
     </div>
   );
 }
