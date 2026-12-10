@@ -314,15 +314,53 @@ export default function ClientPortalPage() {
           >
             {selectedProject ? (
               <div key={selectedProject.id} className="cred-detail-enter space-y-6">
-                <button
-                  type="button"
-                  onClick={() => setMobileShowDetail(false)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-800 shadow-sm lg:hidden"
-                >
-                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                  All Projects
-                </button>
-                <div className="cred-card p-6">
+                <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-3 py-2.5 shadow-xs lg:hidden">
+                  <button
+                    type="button"
+                    onClick={() => setMobileShowDetail(false)}
+                    className="inline-flex min-w-0 items-center gap-2 text-start text-sm font-extrabold tracking-tight text-slate-900"
+                  >
+                    <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{selectedProject.title}</span>
+                  </button>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={!selectedProject.assignedStaffId}
+                      aria-label="Voice call staff"
+                      onClick={() => {
+                        if (!selectedProject.assignedStaffId) return;
+                        setOutgoingCall({
+                          project: selectedProject,
+                          calleeUid: selectedProject.assignedStaffId,
+                          calleeName: selectedProject.assignedStaffName || "Staff Engineer",
+                          callType: "audio",
+                        });
+                      }}
+                      className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-700 disabled:opacity-40"
+                    >
+                      <Phone className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!selectedProject.assignedStaffId}
+                      aria-label="Video call staff"
+                      onClick={() => {
+                        if (!selectedProject.assignedStaffId) return;
+                        setOutgoingCall({
+                          project: selectedProject,
+                          calleeUid: selectedProject.assignedStaffId,
+                          calleeName: selectedProject.assignedStaffName || "Staff Engineer",
+                          callType: "video",
+                        });
+                      }}
+                      className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-600 text-white disabled:opacity-40"
+                    >
+                      <Video className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+                <div className="cred-card hidden p-6 lg:block">
                   <div className="flex flex-wrap items-start justify-between gap-4">
                     <div>
                       <div className="flex flex-wrap items-center gap-2">

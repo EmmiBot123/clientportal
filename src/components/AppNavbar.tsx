@@ -7,7 +7,6 @@ import {
   Bell,
   BellRing,
   CheckCheck,
-  CircuitBoard,
   Cpu,
   Download,
   LogIn,
@@ -31,7 +30,6 @@ import {
 import type { AppNotification, UserAvailability, UserRole } from "@/types/pcb";
 
 const NAV_ITEMS = [
-  { href: "/", label: "Overview", icon: CircuitBoard },
   { href: "/client", label: "Client Portal", icon: Cpu },
   { href: "/staff", label: "Staff Workspace", icon: Wrench },
   { href: "/admin", label: "Admin Console", icon: ShieldCheck },
@@ -164,7 +162,7 @@ export function AppNavbar() {
   return (
     <header
       ref={headerRef}
-      className={`site-header ${isWide ? "is-wide" : ""}`}
+      className={`site-header !bg-[#F2F4F7] lg:!bg-white ${isWide ? "is-wide" : ""}`}
     >
       <div ref={innerRef} className="header-inner">
         <Link
@@ -302,7 +300,7 @@ export function AppNavbar() {
                 type="button"
                 popoverTarget={notifPopoverId}
                 aria-label={`Notifications (${unreadCount} unread)`}
-                className="relative inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[var(--border-col)] bg-[var(--card)] transition hover:bg-[var(--card-muted)]"
+                className="relative inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-full text-slate-700 transition hover:bg-slate-200/60 lg:min-h-[44px] lg:min-w-[44px] lg:rounded-xl lg:border lg:border-[var(--border-col)] lg:bg-[var(--card)]"
               >
                 <Bell className="h-4 w-4" aria-hidden="true" />
                 {unreadCount > 0 ? (
@@ -418,7 +416,7 @@ export function AppNavbar() {
                   type="button"
                   onClick={() => void signOut()}
                   aria-label="Sign out"
-                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[var(--border-col)] text-[var(--fg-muted)] hover:bg-[var(--card-muted)] hover:text-[var(--fg)]"
+                  className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-full text-slate-700 hover:bg-slate-200/60 lg:min-h-[44px] lg:min-w-[44px] lg:rounded-xl lg:border lg:border-[var(--border-col)]"
                 >
                   <LogOut className="h-4 w-4" aria-hidden="true" />
                 </button>

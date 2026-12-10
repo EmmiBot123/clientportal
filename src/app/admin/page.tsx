@@ -418,12 +418,12 @@ export default function AdminDashboardPage() {
 
         {adminTab === "requests" ? (
           <div className="cred-detail-enter space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-col gap-2.5 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
+              <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-1 lg:flex-wrap lg:overflow-visible lg:pb-0">
                 <button
                   type="button"
                   onClick={() => setFilterStage("all")}
-                  className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                  className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
                     filterStage === "all"
                       ? "bg-slate-900 text-white shadow-sm"
                       : "border border-slate-200 bg-white text-slate-600 hover:border-slate-300"
@@ -434,7 +434,7 @@ export default function AdminDashboardPage() {
                 <button
                   type="button"
                   onClick={() => setFilterStage(filterStage === "unassigned" ? "all" : "unassigned")}
-                  className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                  className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
                     filterStage === "unassigned"
                       ? "bg-amber-600 text-white shadow-sm"
                       : "border border-slate-200 bg-white text-slate-600 hover:border-slate-300"
@@ -450,7 +450,7 @@ export default function AdminDashboardPage() {
                       key={stage}
                       type="button"
                       onClick={() => setFilterStage(filterStage === stage ? "all" : stage)}
-                      className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                      className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
                         filterStage === stage
                           ? "bg-emerald-600 text-white shadow-sm"
                           : "border border-slate-200 bg-white text-slate-600 hover:border-slate-300"
