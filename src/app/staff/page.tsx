@@ -86,7 +86,7 @@ export default function StaffWorkspacePage() {
   const [outgoingGroup, setOutgoingGroup] = useState<OutgoingGroupCallRequest | null>(null);
   const [showTeamCall, setShowTeamCall] = useState(false);
   const [showStandup, setShowStandup] = useState(false);
-  const [activeTab, setActiveTab] = useState<"stage" | "dfm" | "photos" | "chat" | "calls">("stage");
+  const [activeTab, setActiveTab] = useState<"stage" | "dfm" | "photos" | "chat" | "calls">("chat");
   const [mobileTab, setMobileTab] = useState<"projects" | "alerts">("projects");
   const [mobileShowDetail, setMobileShowDetail] = useState(false);
   const [projectSearch, setProjectSearch] = useState("");
@@ -337,14 +337,12 @@ export default function StaffWorkspacePage() {
         ) : null}
 
         <div
-          className={`lg:flex lg:h-[calc(100dvh-108px)] lg:overflow-hidden lg:rounded-3xl lg:border lg:border-slate-200/90 lg:bg-white lg:shadow-[0_14px_34px_-10px_rgba(15,23,42,0.08)] ${
-            mobileTab === "alerts" ? "hidden lg:flex" : ""
-          }`}
+          className={`lg:flex lg:h-[calc(100dvh-108px)] lg:overflow-hidden lg:rounded-3xl lg:border lg:border-slate-200/90 lg:bg-white lg:shadow-[0_14px_34px_-10px_rgba(15,23,42,0.08)] ${mobileTab === "alerts" ? "hidden lg:flex" : ""
+            }`}
         >
           <aside
-            className={`w-full lg:flex lg:w-[340px] lg:shrink-0 lg:flex-col lg:border-r lg:border-slate-200 lg:bg-white xl:w-[370px] ${
-              mobileShowDetail ? "hidden lg:flex" : ""
-            }`}
+            className={`w-full lg:flex lg:w-[340px] lg:shrink-0 lg:flex-col lg:border-r lg:border-slate-200 lg:bg-white xl:w-[370px] ${mobileShowDetail ? "hidden lg:flex" : ""
+              }`}
           >
             <div className="space-y-3 border-b border-slate-100 p-4">
               <div className="flex items-center justify-between gap-2">
@@ -425,9 +423,8 @@ export default function StaffWorkspacePage() {
           </aside>
 
           <section
-            className={`aron-scroll min-w-0 flex-1 lg:overflow-y-auto lg:bg-[#F7F9FB] lg:p-6 ${
-              !mobileShowDetail ? "hidden lg:block" : ""
-            }`}
+            className={`aron-scroll min-w-0 flex-1 lg:overflow-y-auto lg:bg-[#F7F9FB] lg:p-6 ${!mobileShowDetail ? "hidden lg:block" : ""
+              }`}
           >
             {selectedProject ? (
               <div key={selectedProject.id} className="cred-detail-enter space-y-6">
@@ -510,11 +507,10 @@ export default function StaffWorkspacePage() {
                             setActiveTab("stage");
                           }
                         }}
-                        className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-3.5 text-xs font-bold transition ${
-                          selectedProject.showDfmAndShipping
-                            ? "border-emerald-600 bg-emerald-50 text-emerald-700"
-                            : "border-[var(--border-col)] bg-white text-slate-600 hover:border-slate-400"
-                        }`}
+                        className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-3.5 text-xs font-bold transition ${selectedProject.showDfmAndShipping
+                          ? "border-emerald-600 bg-emerald-50 text-emerald-700"
+                          : "border-[var(--border-col)] bg-white text-slate-600 hover:border-slate-400"
+                          }`}
                       >
                         {selectedProject.showDfmAndShipping
                           ? "DFM & Shipping: Shown"
@@ -530,10 +526,10 @@ export default function StaffWorkspacePage() {
                 >
                   {(
                     [
-                      { id: "stage", label: "Stages" },
                       { id: "chat", label: `Chat (${messages.length})` },
+                      { id: "stage", label: "Stages" },
                       { id: "calls", label: `Calls (${calls.length + groupCalls.length + meetings.length})` },
-                      { id: "photos", label: `Photos (${images.length})` },
+                      { id: "photos", label: `Gerber (${selectedProject.attachments.length + images.length})` },
                       ...(selectedProject.showDfmAndShipping
                         ? [{ id: "dfm", label: "DFM & Shipping" } as const]
                         : []),
@@ -541,16 +537,15 @@ export default function StaffWorkspacePage() {
                   ).map((t) => {
                     const effectiveTab =
                       activeTab === "dfm" && !selectedProject.showDfmAndShipping
-                        ? "stage"
+                        ? "chat"
                         : activeTab;
                     return (
                       <button
                         key={t.id}
                         type="button"
                         onClick={() => setActiveTab(t.id)}
-                        className={`cred-tab-pill ${
-                          effectiveTab === t.id ? "is-active" : ""
-                        }`}
+                        className={`cred-tab-pill ${effectiveTab === t.id ? "is-active" : ""
+                          }`}
                       >
                         {t.label}
                       </button>
@@ -726,7 +721,7 @@ export default function StaffWorkspacePage() {
                       <div className="flex flex-wrap items-center gap-2">
                         <input
                           type="file"
-                          accept=".zip,.gbr,.gtl,.gbl,.gts,.gbs,.gto,.gbo,.gm1,.gko,.drl,.csv,.pdf,.txt"
+                          accept=".zip,.gbr,.ger,.gtl,.gbl,.gts,.gbs,.gto,.gbo,.gm1,.gko,.drl,.kicad_pcb,.brd,.sch,.pcb,.csv,.pdf,.txt,.png,.jpg,.jpeg,.webp"
                           onChange={(e) => setGerberFile(e.target.files?.[0] || null)}
                           className="max-w-xs rounded-xl border border-dashed border-[var(--border-col)] bg-[var(--card-muted)]/40 p-2 text-xs file:mr-2 file:rounded-lg file:border-0 file:bg-emerald-600 file:px-2.5 file:py-1 file:font-semibold file:text-white"
                         />
@@ -851,11 +846,78 @@ export default function StaffWorkspacePage() {
                 ) : null}
 
                 {activeTab === "photos" ? (
-                  <div className="cred-card p-6">
-                    <h3 className="mb-4 text-base font-bold">
-                      Submitted Work Images ({images.length})
-                    </h3>
-                    <ImageGalleryModal images={images} currentUser={user} />
+                  <div className="space-y-5">
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        if (!selectedProject || !user || !gerberFile) return;
+                        setUploadingGerber(true);
+                        setFeedback(null);
+                        setErrorBanner(null);
+                        try {
+                          const added = await uploadProjectAttachment({
+                            project: selectedProject,
+                            file: gerberFile,
+                            uploader: user,
+                          });
+                          setGerberFile(null);
+                          setFeedback(
+                            added.url === "#"
+                              ? `File "${added.name}" could not be stored.`
+                              : `Uploaded "${added.name}" — now viewable in Client, Staff & Admin.`
+                          );
+                        } catch (err) {
+                          setErrorBanner(
+                            err instanceof Error ? err.message : "Failed to upload Gerber file."
+                          );
+                        } finally {
+                          setUploadingGerber(false);
+                        }
+                      }}
+                      className="cred-card flex flex-wrap items-center justify-between gap-3 p-5"
+                    >
+                      <div className="space-y-1">
+                        <h3 className="text-sm font-bold">Upload PCB Layout or Gerber File</h3>
+                        <p className="text-xs text-[var(--fg-muted)]">
+                          Supports .zip, .gbr, .ger, .kicad_pcb, .brd, .sch, .drl, .csv, .pdf
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <input
+                          type="file"
+                          accept=".zip,.gbr,.ger,.gtl,.gbl,.gts,.gbs,.gto,.gbo,.gm1,.gko,.drl,.kicad_pcb,.brd,.sch,.pcb,.csv,.pdf,.txt,.png,.jpg,.jpeg,.webp"
+                          onChange={(e) => setGerberFile(e.target.files?.[0] || null)}
+                          className="max-w-xs rounded-xl border border-dashed border-[var(--border-col)] bg-[var(--card-muted)]/40 p-2 text-xs file:mr-2 file:rounded-lg file:border-0 file:bg-emerald-600 file:px-2.5 file:py-1 file:font-semibold file:text-white"
+                        />
+                        <button
+                          type="submit"
+                          disabled={uploadingGerber || !gerberFile}
+                          className="cred-btn-primary !min-h-[40px] !px-4 !text-xs"
+                        >
+                          <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                          {uploadingGerber ? "Uploading..." : "Upload File"}
+                        </button>
+                      </div>
+                    </form>
+
+                    {selectedProject.attachments.length > 0 ? (
+                      <div className="cred-card p-5">
+                        <h3 className="mb-3 text-sm font-bold">
+                          PCB Layouts &amp; Gerber Files ({selectedProject.attachments.length})
+                        </h3>
+                        <AttachmentList
+                          attachments={selectedProject.attachments}
+                          projectId={selectedProject.id}
+                        />
+                      </div>
+                    ) : null}
+
+                    <div className="cred-card p-6">
+                      <h3 className="mb-4 text-base font-bold">
+                        Submitted Work Images ({images.length})
+                      </h3>
+                      <ImageGalleryModal images={images} currentUser={user} />
+                    </div>
                   </div>
                 ) : null}
 
@@ -868,6 +930,7 @@ export default function StaffWorkspacePage() {
                     <ProjectChat
                       project={selectedProject}
                       currentUser={user}
+                      messages={messages}
                       onStartCall={(callType) =>
                         setOutgoingCall({
                           project: selectedProject,

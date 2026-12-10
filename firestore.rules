@@ -838,6 +838,7 @@ service cloud.firestore {
                 'updatedAt', 'mustChangePassword', 'availability', 'dateOfBirth',
                 'fcmTokens'
               ]) &&
+            !request.resource.data.diff(resource.data).affectedKeys().hasOnly(['updatedAt']) &&
             (
               !('mustChangePassword' in request.resource.data.diff(resource.data).affectedKeys()) ||
               ('mustChangePassword' in request.resource.data && request.resource.data.mustChangePassword == false)

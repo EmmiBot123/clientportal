@@ -1278,10 +1278,10 @@ class _HomeShellState extends State<HomeShell> {
 
   int _tabIndexForNotificationType(String type) {
     return switch (type) {
-      'new_message' => 1, // Chat
+      'new_message' => 0, // Chat
       'incoming_call' => 2, // Calls
-      'new_image' => 3, // Photos
-      _ => 0, // Stages
+      'new_image' => 3, // Layouts & Gerber
+      _ => 1, // Stages
     };
   }
 

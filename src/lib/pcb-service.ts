@@ -434,6 +434,7 @@ export function subscribeAllUsers(cb: (users: AppUser[]) => void): Unsubscribe {
   return onSnapshot(
     collection(fb.db, "users"),
     (snap) => {
+      console.info("[TraceSync] users snap:", snap.docs.length, "fromCache:", snap.metadata.fromCache, "projectId:", fb.app.options.projectId);
       const list: AppUser[] = snap.docs.map((d) => d.data() as AppUser);
       cb(list);
     },
@@ -477,6 +478,7 @@ export function subscribeProjectsForUser(
   return onSnapshot(
     q,
     (snap) => {
+      console.info("[TraceSync] projects snap:", snap.docs.length, "role:", user.role, "uid:", user.uid, "fromCache:", snap.metadata.fromCache);
       const list = snap.docs.map((d) => ({ ...(d.data() as PcbProject), id: d.id }));
       list.sort((a, b) => {
         const pa = a.isPriority ? 1 : 0;

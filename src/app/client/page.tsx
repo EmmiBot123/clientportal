@@ -9,6 +9,7 @@ import {
   Image as ImageIcon,
   MessageSquare,
   Phone,
+  Upload,
   UserCheck,
   Users,
   Video,
@@ -46,6 +47,7 @@ import {
   subscribeProjectsForUser,
   toggleProjectPriority,
   updateQuoteStatus,
+  uploadProjectAttachment,
 } from "@/lib/pcb-service";
 import { subscribeProjectCalls, subscribeProjectGroupCalls } from "@/lib/webrtc";
 import type {
@@ -76,7 +78,10 @@ export default function ClientPortalPage() {
   const [outgoingCall, setOutgoingCall] = useState<OutgoingCallTarget | null>(null);
   const [outgoingGroup, setOutgoingGroup] = useState<OutgoingGroupCallRequest | null>(null);
   const [showTeamCall, setShowTeamCall] = useState(false);
-  const [activeTab, setActiveTab] = useState<"stages" | "dfm" | "photos" | "chat" | "calls">("stages");
+  const [activeTab, setActiveTab] = useState<"stages" | "dfm" | "photos" | "chat" | "calls">("chat");
+  const [layoutFile, setLayoutFile] = useState<File | null>(null);
+  const [uploadingLayout, setUploadingLayout] = useState(false);
+  const [layoutNotice, setLayoutNotice] = useState<string | null>(null);
   const [mobileTab, setMobileTab] = useState<"projects" | "alerts">("projects");
   const [mobileShowDetail, setMobileShowDetail] = useState(false);
 
@@ -222,14 +227,12 @@ export default function ClientPortalPage() {
         ) : null}
 
         <div
-          className={`lg:flex lg:h-[calc(100dvh-108px)] lg:overflow-hidden lg:rounded-3xl lg:border lg:border-slate-200/90 lg:bg-white lg:shadow-[0_14px_34px_-10px_rgba(15,23,42,0.08)] ${
-            mobileTab === "alerts" ? "hidden lg:flex" : ""
-          }`}
+          className={`lg:flex lg:h-[calc(100dvh-108px)] lg:overflow-hidden lg:rounded-3xl lg:border lg:border-slate-200/90 lg:bg-white lg:shadow-[0_14px_34px_-10px_rgba(15,23,42,0.08)] ${mobileTab === "alerts" ? "hidden lg:flex" : ""
+            }`}
         >
           <aside
-            className={`w-full lg:flex lg:w-[340px] lg:shrink-0 lg:flex-col lg:border-r lg:border-slate-200 lg:bg-white xl:w-[370px] ${
-              mobileShowDetail ? "hidden lg:flex" : ""
-            }`}
+            className={`w-full lg:flex lg:w-[340px] lg:shrink-0 lg:flex-col lg:border-r lg:border-slate-200 lg:bg-white xl:w-[370px] ${mobileShowDetail ? "hidden lg:flex" : ""
+              }`}
           >
             <div className="space-y-3 border-b border-slate-100 p-4">
               <div className="flex items-center justify-between gap-2">
@@ -242,11 +245,10 @@ export default function ClientPortalPage() {
                       key={f}
                       type="button"
                       onClick={() => setProjectFilter(f)}
-                      className={`rounded-lg px-2.5 py-1 capitalize transition ${
-                        projectFilter === f
-                          ? "bg-white text-slate-900 shadow-xs"
-                          : "text-slate-500 hover:text-slate-800"
-                      }`}
+                      className={`rounded-lg px-2.5 py-1 capitalize transition ${projectFilter === f
+                        ? "bg-white text-slate-900 shadow-xs"
+                        : "text-slate-500 hover:text-slate-800"
+                        }`}
                     >
                       {f}
                     </button>
@@ -307,9 +309,8 @@ export default function ClientPortalPage() {
           </aside>
 
           <section
-            className={`aron-scroll min-w-0 flex-1 lg:overflow-y-auto lg:bg-[#F7F9FB] lg:p-6 ${
-              !mobileShowDetail ? "hidden lg:block" : ""
-            }`}
+            className={`aron-scroll min-w-0 flex-1 lg:overflow-y-auto lg:bg-[#F7F9FB] lg:p-6 ${!mobileShowDetail ? "hidden lg:block" : ""
+              }`}
           >
             {selectedProject ? (
               <div key={selectedProject.id} className="cred-detail-enter space-y-6">
@@ -436,10 +437,10 @@ export default function ClientPortalPage() {
                 >
                   {(
                     [
-                      { id: "stages", label: "Stages" },
                       { id: "chat", label: `Chat (${messages.length})` },
+                      { id: "stages", label: "Stages" },
                       { id: "calls", label: `Calls (${calls.length + groupCalls.length + meetings.length})` },
-                      { id: "photos", label: `Photos (${images.length})` },
+                      { id: "photos", label: `Gerber (${selectedProject.attachments.length + images.length})` },
                       ...(selectedProject.showDfmAndShipping
                         ? [{ id: "dfm", label: "DFM & Shipping" } as const]
                         : []),
@@ -447,7 +448,7 @@ export default function ClientPortalPage() {
                   ).map((t) => {
                     const effectiveTab =
                       activeTab === "dfm" && !selectedProject.showDfmAndShipping
-                        ? "stages"
+                        ? "chat"
                         : activeTab;
                     return (
                       <button
@@ -557,47 +558,114 @@ export default function ClientPortalPage() {
                 ) : null}
 
                 {activeTab === "photos" ? (
-                  <div className="rounded-lg border border-[var(--border-col)] bg-[var(--card)] p-5">
-                    <h3 className="mb-4 flex items-center gap-2 text-base font-bold">
-                      <ImageIcon className="h-4 w-4 text-emerald-500" aria-hidden="true" />
-                      Engineer Work-in-Progress Images ({images.length})
-                    </h3>
-                    <ImageGalleryModal images={images} currentUser={user} />
-                    {selectedProject.assignedStaffId && images.length > 0 ? (
-                      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border-col)] bg-[var(--card-muted)]/40 p-3.5">
-                        <p className="text-xs text-[var(--fg-muted)]">
-                          Happy with the latest PCB render or want changes?
+                  <div className="space-y-5">
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        if (!selectedProject || !user || !layoutFile) return;
+                        setUploadingLayout(true);
+                        setLayoutNotice(null);
+                        try {
+                          const added = await uploadProjectAttachment({
+                            project: selectedProject,
+                            file: layoutFile,
+                            uploader: user,
+                          });
+                          setLayoutFile(null);
+                          setLayoutNotice(
+                            added.url === "#"
+                              ? `File "${added.name}" could not be stored.`
+                              : `Uploaded "${added.name}" — now visible to Staff & Admin.`
+                          );
+                        } finally {
+                          setUploadingLayout(false);
+                        }
+                      }}
+                      className="cred-card flex flex-wrap items-center justify-between gap-3 p-5"
+                    >
+                      <div className="space-y-1">
+                        <h3 className="text-sm font-bold text-slate-900">
+                          Upload PCB Layout or Gerber File
+                        </h3>
+                        <p className="text-xs text-slate-500">
+                          Supports .zip, .gbr, .ger, .kicad_pcb, .brd, .sch, .drl, .pdf
                         </p>
-                        <div className="flex flex-wrap gap-2">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void sendProjectMessage({
-                                project: selectedProject,
-                                sender: user,
-                                text: `✅ Design Approved (${selectedProject.stage}): Looks great, please proceed to the next stage!`,
-                              })
-                            }
-                            className="inline-flex min-h-[38px] items-center rounded-lg bg-emerald-600 px-3.5 text-xs font-semibold text-white hover:bg-emerald-700"
-                          >
-                            Approve Design
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void sendProjectMessage({
-                                project: selectedProject,
-                                sender: user,
-                                text: `✏️ Revision Requested (${selectedProject.stage}): Please check my pin notes / chat feedback before proceeding.`,
-                              })
-                            }
-                            className="inline-flex min-h-[38px] items-center rounded-lg border border-amber-500/50 bg-amber-500/10 px-3.5 text-xs font-semibold text-amber-500 hover:bg-amber-500/20"
-                          >
-                            Request Revision
-                          </button>
-                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <input
+                          type="file"
+                          accept=".zip,.gbr,.ger,.gtl,.gbl,.gts,.gbs,.gto,.gbo,.gm1,.gko,.drl,.kicad_pcb,.brd,.sch,.pcb,.csv,.pdf,.txt,.png,.jpg,.jpeg,.webp"
+                          onChange={(e) => setLayoutFile(e.target.files?.[0] || null)}
+                          className="max-w-xs rounded-xl border border-dashed border-slate-300 bg-slate-50 p-2 text-xs file:mr-2 file:rounded-lg file:border-0 file:bg-emerald-600 file:px-2.5 file:py-1 file:font-semibold file:text-white"
+                        />
+                        <button
+                          type="submit"
+                          disabled={uploadingLayout || !layoutFile}
+                          className="cred-btn-primary !min-h-[40px] !px-4 !text-xs"
+                        >
+                          <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                          {uploadingLayout ? "Uploading..." : "Upload File"}
+                        </button>
+                      </div>
+                      {layoutNotice ? (
+                        <p className="w-full text-xs font-medium text-emerald-700">{layoutNotice}</p>
+                      ) : null}
+                    </form>
+
+                    {selectedProject.attachments.length > 0 ? (
+                      <div className="cred-card p-5">
+                        <h3 className="mb-3 text-sm font-bold text-slate-900">
+                          PCB Layouts &amp; Gerber Files ({selectedProject.attachments.length})
+                        </h3>
+                        <AttachmentList
+                          attachments={selectedProject.attachments}
+                          projectId={selectedProject.id}
+                        />
                       </div>
                     ) : null}
+
+                    <div className="cred-card p-5">
+                      <h3 className="mb-4 flex items-center gap-2 text-base font-bold">
+                        <ImageIcon className="h-4 w-4 text-emerald-500" aria-hidden="true" />
+                        Board Renders &amp; Photos ({images.length})
+                      </h3>
+                      <ImageGalleryModal images={images} currentUser={user} />
+                      {selectedProject.assignedStaffId && images.length > 0 ? (
+                        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border-col)] bg-[var(--card-muted)]/40 p-3.5">
+                          <p className="text-xs text-[var(--fg-muted)]">
+                            Happy with the latest PCB render or want changes?
+                          </p>
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void sendProjectMessage({
+                                  project: selectedProject,
+                                  sender: user,
+                                  text: `✅ Design Approved (${selectedProject.stage}): Looks great, please proceed to the next stage!`,
+                                })
+                              }
+                              className="inline-flex min-h-[38px] items-center rounded-lg bg-emerald-600 px-3.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                            >
+                              Approve Design
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void sendProjectMessage({
+                                  project: selectedProject,
+                                  sender: user,
+                                  text: `✏️ Revision Requested (${selectedProject.stage}): Please check my pin notes / chat feedback before proceeding.`,
+                                })
+                              }
+                              className="inline-flex min-h-[38px] items-center rounded-lg border border-amber-500/50 bg-amber-500/10 px-3.5 text-xs font-semibold text-amber-500 hover:bg-amber-500/20"
+                            >
+                              Request Revision
+                            </button>
+                          </div>
+                        </div>
+                      ) : null}
+                    </div>
                   </div>
                 ) : null}
 
@@ -642,6 +710,7 @@ export default function ClientPortalPage() {
                     <ProjectChat
                       project={selectedProject}
                       currentUser={user}
+                      messages={messages}
                       onStartCall={(callType) => {
                         if (!selectedProject.assignedStaffId) return;
                         setOutgoingCall({

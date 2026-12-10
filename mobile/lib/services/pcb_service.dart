@@ -421,6 +421,50 @@ class PcbService {
     });
   }
 
+  Future<bool> uploadProjectAttachmentBytes({
+    required PcbProject project,
+    required String fileName,
+    required List<int> bytes,
+    required AppUser uploader,
+  }) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final b64 = base64Encode(bytes);
+    final ext = fileName.split('.').last.toLowerCase();
+    final mime = switch (ext) {
+      'png' => 'image/png',
+      'jpg' || 'jpeg' => 'image/jpeg',
+      'webp' => 'image/webp',
+      'pdf' => 'application/pdf',
+      'zip' => 'application/zip',
+      _ => 'application/octet-stream',
+    };
+    final dataUrl = 'data:$mime;base64,$b64';
+    if (dataUrl.length > 380000) {
+      return false;
+    }
+    final nextAttachments = [
+      ...project.attachments.map((a) => {'name': a.name, 'url': a.url}),
+      {'name': fileName, 'url': dataUrl},
+    ];
+    await _db.collection('projects').doc(project.id).update({
+      'attachments': nextAttachments,
+      'updatedAt': now,
+    });
+    await _db.collection('notifications').add({
+      'recipientRole': uploader.role == 'client' ? 'staff' : 'client',
+      'recipientUid':
+          uploader.role == 'client' ? project.assignedStaffId : project.clientId,
+      'projectId': project.id,
+      'projectTitle': project.title,
+      'title': 'New PCB Layout / Gerber File',
+      'body': '${uploader.name} uploaded $fileName on ${project.title}.',
+      'type': 'new_image',
+      'read': false,
+      'createdAt': now,
+    });
+    return true;
+  }
+
   Future<void> updateProjectSpecs({
     required String projectId,
     required PcbSpecs specs,

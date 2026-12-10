@@ -327,7 +327,7 @@ class ClientProjectsScreen extends StatelessWidget {
                           initialProject: p,
                           currentUser: adminUser,
                           allUsers: allUsers,
-                          initialTabIndex: 1,
+                          initialTabIndex: 0,
                         ),
                         transitionsBuilder: (_, animation, _, child) {
                           final curved = CurvedAnimation(

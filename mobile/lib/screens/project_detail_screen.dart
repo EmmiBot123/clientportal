@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -44,10 +45,15 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
   late String _nextStage;
   String _shipStatus = 'preparing';
   bool _busy = false;
+  late final Stream<List<ProjectMessage>> _messagesStream;
+  List<ProjectMessage> _cachedMessages = const [];
 
   @override
   void initState() {
     super.initState();
+    _messagesStream = _pcb
+        .streamProjectMessages(widget.initialProject.id, channel: 'group')
+        .asBroadcastStream();
     _nextStage = widget.initialProject.stage;
     _courierCtrl.text = widget.initialProject.shippingInfo?.courier ?? '';
     _trackingCtrl.text =
@@ -76,12 +82,11 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
     return StreamBuilder<List<PcbProject>>(
       stream: _pcb.streamProjectsForUser(widget.currentUser),
       builder: (_, projSnap) {
-        final project = (projSnap.data ?? const [])
-                .cast<PcbProject?>()
-                .firstWhere(
-                  (p) => p?.id == widget.initialProject.id,
-                  orElse: () => widget.initialProject,
-                ) ??
+        final project =
+            (projSnap.data ?? const []).cast<PcbProject?>().firstWhere(
+              (p) => p?.id == widget.initialProject.id,
+              orElse: () => widget.initialProject,
+            ) ??
             widget.initialProject;
 
         final showDfm = project.showDfmAndShipping;
@@ -223,21 +228,22 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
               bottom: TabBar(
                 isScrollable: true,
                 tabs: [
-                  const Tab(text: 'Stages'),
                   const Tab(text: 'Chat'),
+                  const Tab(text: 'Stages'),
                   const Tab(text: 'Calls'),
-                  const Tab(text: 'Photos'),
+                  const Tab(text: 'Gerber'),
                   if (showDfm) const Tab(text: 'DFM & Ship'),
                 ],
               ),
             ),
             body: TabBarView(
               children: [
-                _buildStagesTab(project),
-                _buildChatTab(project),
-                _buildCallsTab(project),
-                _buildPhotosTab(project),
-                if (showDfm) _buildDfmShippingTab(project),
+                _KeepAliveTab(child: _buildChatTab(project)),
+                _KeepAliveTab(child: _buildStagesTab(project)),
+                _KeepAliveTab(child: _buildCallsTab(project)),
+                _KeepAliveTab(child: _buildPhotosTab(project)),
+                if (showDfm)
+                  _KeepAliveTab(child: _buildDfmShippingTab(project)),
               ],
             ),
           ),
@@ -337,7 +343,10 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
               ],
               const SizedBox(height: 14),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.circular(14),
@@ -406,7 +415,10 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                         children: [
                           for (var i = 0; i < specEntries.length; i++) ...[
                             if (i > 0)
-                              const Divider(height: 1, color: Color(0xFFE2E8F0)),
+                              const Divider(
+                                height: 1,
+                                color: Color(0xFFE2E8F0),
+                              ),
                             _SpecRow(
                               label: specEntries[i].$1,
                               value: specEntries[i].$2,
@@ -582,7 +594,8 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                             vertical: 7,
                           ),
                           decoration: BoxDecoration(
-                            color: (stages.contains(_nextStage)
+                            color:
+                                (stages.contains(_nextStage)
                                         ? _nextStage
                                         : project.stage) ==
                                     s
@@ -590,7 +603,8 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                                 : const Color(0xFFF8FAFC),
                             borderRadius: BorderRadius.circular(999),
                             border: Border.all(
-                              color: (stages.contains(_nextStage)
+                              color:
+                                  (stages.contains(_nextStage)
                                           ? _nextStage
                                           : project.stage) ==
                                       s
@@ -603,7 +617,8 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
-                              color: (stages.contains(_nextStage)
+                              color:
+                                  (stages.contains(_nextStage)
                                           ? _nextStage
                                           : project.stage) ==
                                       s
@@ -735,38 +750,37 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
           ? ''
           : project.pcbSpecs.dimensionsMm,
     );
-    final thickCtrl =
-        TextEditingController(text: project.pcbSpecs.thicknessMm);
+    final thickCtrl = TextEditingController(text: project.pcbSpecs.thicknessMm);
     final qtyCtrl = TextEditingController(
       text: project.pcbSpecs.quantity > 0 ? '${project.pcbSpecs.quantity}' : '',
     );
-    final finishCtrl =
-        TextEditingController(text: project.pcbSpecs.surfaceFinish);
+    final finishCtrl = TextEditingController(
+      text: project.pcbSpecs.surfaceFinish,
+    );
     final maskCtrl = TextEditingController(text: project.pcbSpecs.solderMask);
     final urgencyCtrl = TextEditingController(text: project.pcbSpecs.urgency);
 
     InputDecoration specDeco(String label, String hint) => InputDecoration(
-          labelText: label,
-          hintText: hint,
-          labelStyle: const TextStyle(color: Color(0xFF64748B), fontSize: 13),
-          hintStyle: const TextStyle(color: Color(0xFFCBD5E1), fontSize: 13.5),
-          filled: true,
-          fillColor: const Color(0xFFF8FAFC),
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: Color(0xFF0F172A), width: 1.5),
-          ),
-        );
+      labelText: label,
+      hintText: hint,
+      labelStyle: const TextStyle(color: Color(0xFF64748B), fontSize: 13),
+      hintStyle: const TextStyle(color: Color(0xFFCBD5E1), fontSize: 13.5),
+      filled: true,
+      fillColor: const Color(0xFFF8FAFC),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: Color(0xFF0F172A), width: 1.5),
+      ),
+    );
 
     showModalBottomSheet<void>(
       context: context,
@@ -905,7 +919,10 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
     );
   }
 
-  void _openCustomizeStagesSheet(PcbProject project, List<String> initialStages) {
+  void _openCustomizeStagesSheet(
+    PcbProject project,
+    List<String> initialStages,
+  ) {
     var localStages = List<String>.from(initialStages);
     showModalBottomSheet<void>(
       context: context,
@@ -1017,11 +1034,15 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                         ),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                          borderSide: const BorderSide(
+                            color: Color(0xFFE2E8F0),
+                          ),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                          borderSide: const BorderSide(
+                            color: Color(0xFFE2E8F0),
+                          ),
                         ),
                       ),
                     ),
@@ -1078,28 +1099,35 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                   CheckboxListTile(
                     value: item.checked,
                     contentPadding: EdgeInsets.zero,
-                    title: Text(item.label, style: const TextStyle(fontSize: 13)),
+                    title: Text(
+                      item.label,
+                      style: const TextStyle(fontSize: 13),
+                    ),
                     subtitle: item.checkedBy != null
-                        ? Text('Verified by ${item.checkedBy}',
-                            style: const TextStyle(fontSize: 11))
+                        ? Text(
+                            'Verified by ${item.checkedBy}',
+                            style: const TextStyle(fontSize: 11),
+                          )
                         : null,
                     onChanged: _canEditEngineering
                         ? (v) {
                             final next = dfm
-                                .map((d) => d.id == item.id
-                                    ? DfmChecklistItem(
-                                        id: d.id,
-                                        label: d.label,
-                                        checked: v ?? false,
-                                        checkedBy: (v ?? false)
-                                            ? widget.currentUser.name
-                                            : null,
-                                        checkedAt: (v ?? false)
-                                            ? DateTime.now()
-                                                .millisecondsSinceEpoch
-                                            : null,
-                                      )
-                                    : d)
+                                .map(
+                                  (d) => d.id == item.id
+                                      ? DfmChecklistItem(
+                                          id: d.id,
+                                          label: d.label,
+                                          checked: v ?? false,
+                                          checkedBy: (v ?? false)
+                                              ? widget.currentUser.name
+                                              : null,
+                                          checkedAt: (v ?? false)
+                                              ? DateTime.now()
+                                                    .millisecondsSinceEpoch
+                                              : null,
+                                        )
+                                      : d,
+                                )
                                 .toList();
                             _pcb.updateDfmChecklist(
                               projectId: project.id,
@@ -1161,7 +1189,9 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                 ),
                 const SizedBox(height: 8),
                 if (ship != null) ...[
-                  Text('${ship.courier} • ${ship.trackingNumber} (${ship.status})'),
+                  Text(
+                    '${ship.courier} • ${ship.trackingNumber} (${ship.status})',
+                  ),
                   if (ship.trackingUrl != null)
                     TextButton.icon(
                       onPressed: () => launchUrl(Uri.parse(ship.trackingUrl!)),
@@ -1182,16 +1212,26 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                   const SizedBox(height: 8),
                   TextField(
                     controller: _trackingCtrl,
-                    decoration:
-                        const InputDecoration(labelText: 'Tracking Number'),
+                    decoration: const InputDecoration(
+                      labelText: 'Tracking Number',
+                    ),
                   ),
                   const SizedBox(height: 8),
                   DropdownButtonFormField<String>(
                     initialValue: _shipStatus,
                     items: const [
-                      DropdownMenuItem(value: 'preparing', child: Text('Preparing')),
-                      DropdownMenuItem(value: 'shipped', child: Text('Shipped')),
-                      DropdownMenuItem(value: 'delivered', child: Text('Delivered')),
+                      DropdownMenuItem(
+                        value: 'preparing',
+                        child: Text('Preparing'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'shipped',
+                        child: Text('Shipped'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'delivered',
+                        child: Text('Delivered'),
+                      ),
                     ],
                     onChanged: (v) {
                       if (v != null) setState(() => _shipStatus = v);
@@ -1300,36 +1340,163 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
   Widget _buildPhotosTab(PcbProject project) {
     return Column(
       children: [
-        if (_canEditEngineering)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF0F172A),
-                foregroundColor: Colors.white,
-                minimumSize: const Size.fromHeight(48),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+          child: Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF0F172A),
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(0, 46),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  icon: const Icon(Icons.upload_file_rounded, size: 18),
+                  label: const Text('Upload Gerber'),
+                  onPressed: () async {
+                    final res = await FilePicker.platform.pickFiles(
+                      type: FileType.custom,
+                      allowedExtensions: const [
+                        'zip',
+                        'gbr',
+                        'ger',
+                        'gtl',
+                        'gbl',
+                        'gts',
+                        'gbs',
+                        'gto',
+                        'gbo',
+                        'gm1',
+                        'gko',
+                        'drl',
+                        'kicad_pcb',
+                        'brd',
+                        'sch',
+                        'pcb',
+                        'csv',
+                        'pdf',
+                        'txt',
+                        'png',
+                        'jpg',
+                        'jpeg',
+                        'webp',
+                      ],
+                      withData: true,
+                    );
+                    final file = res?.files.singleOrNull;
+                    final bytes = file?.bytes;
+                    if (file == null || bytes == null) return;
+                    final ok = await _pcb.uploadProjectAttachmentBytes(
+                      project: project,
+                      fileName: file.name,
+                      bytes: bytes,
+                      uploader: widget.currentUser,
+                    );
+                    if (!mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          ok
+                              ? 'Uploaded ${file.name}'
+                              : 'File too large (max ~280 KB for direct upload; use ZIP).',
+                        ),
+                      ),
+                    );
+                  },
                 ),
               ),
-              icon: const Icon(Icons.add_photo_alternate_outlined, size: 19),
-              label: const Text('Upload Render / Photo'),
-              onPressed: () async {
-                final picked = await _picker.pickImage(
-                  source: ImageSource.gallery,
-                  maxWidth: 1200,
-                  imageQuality: 72,
-                );
-                if (picked == null) return;
-                final bytes = await picked.readAsBytes();
-                await _pcb.uploadProjectImageBytes(
-                  project: project,
-                  bytes: bytes,
-                  caption: 'Uploaded from mobile (${project.stage})',
-                  stage: project.stage,
-                  uploader: widget.currentUser,
-                );
-              },
+              if (_canEditEngineering) ...[
+                const SizedBox(width: 8),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 46),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  icon: const Icon(
+                    Icons.add_photo_alternate_outlined,
+                    size: 18,
+                  ),
+                  label: const Text('Render'),
+                  onPressed: () async {
+                    final picked = await _picker.pickImage(
+                      source: ImageSource.gallery,
+                      maxWidth: 1200,
+                      imageQuality: 72,
+                    );
+                    if (picked == null) return;
+                    final bytes = await picked.readAsBytes();
+                    await _pcb.uploadProjectImageBytes(
+                      project: project,
+                      bytes: bytes,
+                      caption: 'Uploaded from mobile (${project.stage})',
+                      stage: project.stage,
+                      uploader: widget.currentUser,
+                    );
+                  },
+                ),
+              ],
+            ],
+          ),
+        ),
+        if (project.attachments.isNotEmpty)
+          Container(
+            margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'PCB Layouts & Gerber Files (${project.attachments.length})',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF0F172A),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final att in project.attachments)
+                      ActionChip(
+                        avatar: const Icon(
+                          Icons.insert_drive_file_outlined,
+                          size: 16,
+                          color: Color(0xFF059669),
+                        ),
+                        label: Text(
+                          att.name,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        onPressed: () {
+                          final uri = Uri.tryParse(att.url);
+                          if (uri != null &&
+                              (uri.scheme == 'http' || uri.scheme == 'https')) {
+                            launchUrl(
+                              uri,
+                              mode: LaunchMode.externalApplication,
+                            );
+                          }
+                        },
+                      ),
+                  ],
+                ),
+              ],
             ),
           ),
         Expanded(
@@ -1503,8 +1670,18 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
     if (diff == 0) return 'Today';
     if (diff == 1) return 'Yesterday';
     const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
     return '${months[d.month - 1]} ${d.day}';
   }
@@ -1516,12 +1693,13 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
           child: Container(
             color: const Color(0xFFF2F4F7),
             child: StreamBuilder<List<ProjectMessage>>(
-              stream: _pcb.streamProjectMessages(
-                project.id,
-                channel: 'group',
-              ),
+              stream: _messagesStream,
+              initialData: _cachedMessages,
               builder: (_, snap) {
-                final msgs = snap.data ?? const [];
+                final msgs = snap.data ?? _cachedMessages;
+                if (snap.hasData) {
+                  _cachedMessages = snap.data!;
+                }
                 if (msgs.isEmpty) {
                   return Center(
                     child: Padding(
@@ -1535,7 +1713,9 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                             decoration: BoxDecoration(
                               color: Colors.white,
                               shape: BoxShape.circle,
-                              border: Border.all(color: const Color(0xFFE2E8F0)),
+                              border: Border.all(
+                                color: const Color(0xFFE2E8F0),
+                              ),
                             ),
                             child: const Icon(
                               Icons.chat_bubble_outline_rounded,
@@ -1574,10 +1754,12 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                     final m = msgs[i];
                     final mine = m.senderUid == widget.currentUser.uid;
                     final prev = i > 0 ? msgs[i - 1] : null;
-                    final showDayPill = prev == null ||
+                    final showDayPill =
+                        prev == null ||
                         _formatChatDay(prev.createdAt) !=
                             _formatChatDay(m.createdAt);
-                    final showSender = !mine &&
+                    final showSender =
+                        !mine &&
                         (prev == null ||
                             prev.senderUid != m.senderUid ||
                             showDayPill);
@@ -1684,16 +1866,18 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                                         ),
                                         const SizedBox(width: 8),
                                         Padding(
-                                          padding:
-                                              const EdgeInsets.only(bottom: 1),
+                                          padding: const EdgeInsets.only(
+                                            bottom: 1,
+                                          ),
                                           child: Text(
                                             _formatChatTime(m.createdAt),
                                             style: TextStyle(
                                               fontSize: 10,
                                               fontWeight: FontWeight.w500,
                                               color: mine
-                                                  ? Colors.white
-                                                      .withValues(alpha: 0.55)
+                                                  ? Colors.white.withValues(
+                                                      alpha: 0.55,
+                                                    )
                                                   : const Color(0xFF94A3B8),
                                             ),
                                           ),
@@ -1711,8 +1895,9 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                                             fontSize: 10,
                                             fontWeight: FontWeight.w500,
                                             color: mine
-                                                ? Colors.white
-                                                    .withValues(alpha: 0.55)
+                                                ? Colors.white.withValues(
+                                                    alpha: 0.55,
+                                                  )
                                                 : const Color(0xFF94A3B8),
                                           ),
                                         ),
@@ -1844,8 +2029,18 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
   String _formatDateTimeShort(int epochMs) {
     final d = DateTime.fromMillisecondsSinceEpoch(epochMs).toLocal();
     const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
     final hour = d.hour == 0 ? 12 : (d.hour > 12 ? d.hour - 12 : d.hour);
     final min = d.minute.toString().padLeft(2, '0');
@@ -2107,7 +2302,10 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
             GestureDetector(
               onTap: () => launchUrl(Uri.parse(c.recordingUrl!)),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFECFDF5),
                   borderRadius: BorderRadius.circular(999),
@@ -2384,5 +2582,26 @@ class _TimelineItem extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+class _KeepAliveTab extends StatefulWidget {
+  final Widget child;
+
+  const _KeepAliveTab({required this.child});
+
+  @override
+  State<_KeepAliveTab> createState() => _KeepAliveTabState();
+}
+
+class _KeepAliveTabState extends State<_KeepAliveTab>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
   }
 }

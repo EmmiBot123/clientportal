@@ -245,6 +245,20 @@ class ShippingInfo {
   }
 }
 
+class ProjectAttachment {
+  final String name;
+  final String url;
+
+  const ProjectAttachment({required this.name, required this.url});
+
+  factory ProjectAttachment.fromMap(Map<String, dynamic> map) {
+    return ProjectAttachment(
+      name: (map['name'] as String?) ?? 'file',
+      url: (map['url'] as String?) ?? '#',
+    );
+  }
+}
+
 class PcbProject {
   final String id;
   final String title;
@@ -255,6 +269,7 @@ class PcbProject {
   final String? clientPhone;
   final PcbSpecs pcbSpecs;
   final List<Map<String, String>> customFields;
+  final List<ProjectAttachment> attachments;
   final String stage;
   final List<String> customStages;
   final String? assignedStaffId;
@@ -281,6 +296,7 @@ class PcbProject {
     this.clientPhone,
     required this.pcbSpecs,
     this.customFields = const [],
+    this.attachments = const [],
     required this.stage,
     this.customStages = const [],
     this.assignedStaffId,
@@ -320,6 +336,10 @@ class PcbProject {
             },
           )
           .where((e) => e['label']!.isNotEmpty)
+          .toList(),
+      attachments: ((map['attachments'] as List<dynamic>?) ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(ProjectAttachment.fromMap)
           .toList(),
       stage: (map['stage'] as String?) ?? 'Request Submitted',
       customStages:

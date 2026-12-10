@@ -68,7 +68,8 @@ export async function registerWebPushToken(
     const supported = await isSupported();
     if (!supported) return false;
 
-    const registration = await navigator.serviceWorker.register("/sw.js");
+    await navigator.serviceWorker.register("/sw.js");
+    const registration = await navigator.serviceWorker.ready;
     const messaging = getMessaging(services.app);
 
     if (!foregroundBound) {
