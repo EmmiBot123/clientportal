@@ -87,6 +87,7 @@ export default function ClientPortalPage() {
   const [layoutNotice, setLayoutNotice] = useState<string | null>(null);
   const [mobileTab, setMobileTab] = useState<"projects" | "alerts">("projects");
   const [mobileShowDetail, setMobileShowDetail] = useState(false);
+  const [stageFilter, setStageFilter] = useState<string>("all");
   const [isMobile, setIsMobile] = useState(false);
 
   useEffect(() => {
@@ -142,9 +143,18 @@ export default function ClientPortalPage() {
     [projects, selectedId]
   );
 
+  const stageCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const p of projects) {
+      counts.set(p.stage, (counts.get(p.stage) || 0) + 1);
+    }
+    return Array.from(counts.entries());
+  }, [projects]);
+
   const filteredProjects = useMemo(() => {
     const q = projectSearch.trim().toLowerCase();
     return projects.filter((p) => {
+      if (stageFilter !== "all" && p.stage !== stageFilter) return false;
       if (projectFilter === "active" && p.stage === "Completed") return false;
       if (projectFilter === "completed" && p.stage !== "Completed") return false;
       if (!q) return true;
@@ -154,7 +164,7 @@ export default function ClientPortalPage() {
         (p.assignedStaffName || "").toLowerCase().includes(q)
       );
     });
-  }, [projects, projectSearch, projectFilter]);
+  }, [projects, projectSearch, projectFilter, stageFilter]);
 
   const unreadNotifsCount = useMemo(
     () => notifications.filter((n) => !n.read).length,
@@ -246,7 +256,37 @@ export default function ClientPortalPage() {
             className={`w-full lg:flex lg:w-[340px] lg:shrink-0 lg:flex-col lg:border-r lg:border-slate-200 lg:bg-white xl:w-[370px] ${mobileShowDetail ? "hidden lg:flex" : ""
               }`}
           >
-            <div className="space-y-3 border-b border-slate-100 p-4">
+            {projects.length > 0 ? (
+              <div className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto px-2.5 pb-2 pt-0.5 lg:hidden">
+                <button
+                  type="button"
+                  onClick={() => setStageFilter("all")}
+                  className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                    stageFilter === "all"
+                      ? "bg-slate-900 text-white shadow-sm"
+                      : "border border-slate-200 bg-white text-slate-600"
+                  }`}
+                >
+                  All ({projects.length})
+                </button>
+                {stageCounts.map(([stage, count]) => (
+                  <button
+                    key={stage}
+                    type="button"
+                    onClick={() => setStageFilter(stageFilter === stage ? "all" : stage)}
+                    className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                      stageFilter === stage
+                        ? "bg-emerald-600 text-white shadow-sm"
+                        : "border border-slate-200 bg-white text-slate-600"
+                    }`}
+                  >
+                    {stage} ({count})
+                  </button>
+                ))}
+              </div>
+            ) : null}
+
+            <div className="hidden space-y-3 border-b border-slate-100 p-4 lg:block">
               <div className="flex items-center justify-between gap-2">
                 <h1 className="text-lg font-extrabold tracking-tight text-slate-900">
                   Projects

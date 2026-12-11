@@ -92,6 +92,7 @@ export default function StaffWorkspacePage() {
   const [activeTab, setActiveTab] = useState<"stage" | "dfm" | "photos" | "chat" | "calls">("chat");
   const [mobileTab, setMobileTab] = useState<"projects" | "alerts">("projects");
   const [mobileShowDetail, setMobileShowDetail] = useState(false);
+  const [stageFilter, setStageFilter] = useState<string>("all");
   const [isMobile, setIsMobile] = useState(false);
 
   useEffect(() => {
@@ -356,7 +357,42 @@ export default function StaffWorkspacePage() {
             className={`w-full lg:flex lg:w-[340px] lg:shrink-0 lg:flex-col lg:border-r lg:border-slate-200 lg:bg-white xl:w-[370px] ${mobileShowDetail ? "hidden lg:flex" : ""
               }`}
           >
-            <div className="space-y-3 border-b border-slate-100 p-4">
+            {projects.length > 0 ? (
+              <div className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto px-2.5 pb-2 pt-0.5 lg:hidden">
+                <button
+                  type="button"
+                  onClick={() => setStageFilter("all")}
+                  className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                    stageFilter === "all"
+                      ? "bg-slate-900 text-white shadow-sm"
+                      : "border border-slate-200 bg-white text-slate-600"
+                  }`}
+                >
+                  All ({projects.length})
+                </button>
+                {Array.from(
+                  projects.reduce((acc, p) => {
+                    acc.set(p.stage, (acc.get(p.stage) || 0) + 1);
+                    return acc;
+                  }, new Map<string, number>())
+                ).map(([stage, count]) => (
+                  <button
+                    key={stage}
+                    type="button"
+                    onClick={() => setStageFilter(stageFilter === stage ? "all" : stage)}
+                    className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                      stageFilter === stage
+                        ? "bg-emerald-600 text-white shadow-sm"
+                        : "border border-slate-200 bg-white text-slate-600"
+                    }`}
+                  >
+                    {stage} ({count})
+                  </button>
+                ))}
+              </div>
+            ) : null}
+
+            <div className="hidden space-y-3 border-b border-slate-100 p-4 lg:block">
               <div className="flex items-center justify-between gap-2">
                 <h1 className="text-lg font-extrabold tracking-tight text-slate-900">
                   Assigned ({projects.length})
@@ -398,6 +434,7 @@ export default function StaffWorkspacePage() {
                 <div className="space-y-2.5 p-2.5 lg:p-3">
                   {projects
                     .filter((p) => {
+                      if (stageFilter !== "all" && p.stage !== stageFilter) return false;
                       const q = projectSearch.trim().toLowerCase();
                       if (!q) return true;
                       return (
