@@ -26,30 +26,55 @@ import type {
 interface TeamStandupPanelProps {
   currentUser: AppUser;
   projects: PcbProject[];
+  fullHeight?: boolean;
 }
 
 const CATEGORY_META: Record<
   StandupCategory,
-  { label: string; badgeClass: string; icon: React.ReactNode }
+  {
+    label: string;
+    shortLabel: string;
+    upperLabel: string;
+    badgeClass: string;
+    pillBg: string;
+    pillFg: string;
+    icon: React.ReactNode;
+  }
 > = {
   completed: {
     label: "Work Completed",
-    badgeClass: "bg-emerald-500/15 text-emerald-500 border-emerald-500/30",
+    shortLabel: "Completed",
+    upperLabel: "COMPLETED",
+    badgeClass: "bg-emerald-500/15 text-emerald-600 border-emerald-500/30",
+    pillBg: "bg-[#ECFDF5]",
+    pillFg: "text-[#065F46]",
     icon: <CheckCircle2 className="h-3 w-3" aria-hidden="true" />,
   },
   in_progress: {
     label: "In Progress",
-    badgeClass: "bg-sky-500/15 text-sky-400 border-sky-500/30",
+    shortLabel: "In Progress",
+    upperLabel: "IN PROGRESS",
+    badgeClass: "bg-sky-500/15 text-sky-600 border-sky-500/30",
+    pillBg: "bg-[#E0F2FE]",
+    pillFg: "text-[#0369A1]",
     icon: <Clock className="h-3 w-3" aria-hidden="true" />,
   },
   blocker: {
     label: "Blocker",
-    badgeClass: "bg-red-500/15 text-red-400 border-red-500/30",
+    shortLabel: "Blocker",
+    upperLabel: "BLOCKER",
+    badgeClass: "bg-red-500/15 text-red-600 border-red-500/30",
+    pillBg: "bg-[#FEF2F2]",
+    pillFg: "text-[#DC2626]",
     icon: <AlertTriangle className="h-3 w-3" aria-hidden="true" />,
   },
   general: {
     label: "Update",
-    badgeClass: "bg-amber-500/15 text-amber-500 border-amber-500/30",
+    shortLabel: "Update",
+    upperLabel: "UPDATE",
+    badgeClass: "bg-amber-500/15 text-amber-600 border-amber-500/30",
+    pillBg: "bg-[#F1F5F9]",
+    pillFg: "text-[#334155]",
     icon: <MessageSquare className="h-3 w-3" aria-hidden="true" />,
   },
 };
@@ -57,6 +82,7 @@ const CATEGORY_META: Record<
 export function TeamStandupPanel({
   currentUser,
   projects,
+  fullHeight = false,
 }: TeamStandupPanelProps) {
   const [messages, setMessages] = useState<StandupMessage[]>([]);
   const [filter, setFilter] = useState<StandupCategory | "all">("all");
@@ -82,7 +108,7 @@ export function TeamStandupPanel({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!text.trim()) return;
+    if (!text.trim() || sending) return;
     setSending(true);
     setErrorMsg(null);
     try {
@@ -90,7 +116,7 @@ export function TeamStandupPanel({
         sender: currentUser,
         category,
         projectTitle: projectTitle || undefined,
-        text,
+        text: text.trim(),
       });
       setText("");
     } catch (err) {
@@ -101,6 +127,131 @@ export function TeamStandupPanel({
       setSending(false);
     }
   };
+
+  if (fullHeight) {
+    return (
+      <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+64px)] top-[56px] z-20 flex flex-col bg-[#F2F4F7] lg:hidden">
+        <div className="aron-scroll flex-1 overflow-y-auto px-4 py-3.5">
+          {messages.length === 0 ? (
+            <div className="flex h-full flex-col items-center justify-center px-8 text-center">
+              <div className="flex h-[54px] w-[54px] items-center justify-center rounded-full border border-[#E2E8F0] bg-white">
+                <MessageSquare
+                  className="h-6 w-6 text-[#94A3B8]"
+                  aria-hidden="true"
+                />
+              </div>
+              <p className="mt-3 text-[16px] font-extrabold text-[#0F172A]">
+                Team Standup
+              </p>
+              <p className="mt-1 text-[12.5px] text-[#64748B]">
+                Post completed work, progress, or blockers for Staff &amp; Admin.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {messages.map((msg) => {
+                const meta = CATEGORY_META[msg.category] || CATEGORY_META.general;
+                const canDelete =
+                  currentUser.role === "admin" || msg.senderUid === currentUser.uid;
+                return (
+                  <div
+                    key={msg.id}
+                    className="rounded-[18px] border border-[#E2E8F0] bg-white p-[15px] shadow-[0_3px_10px_rgba(15,23,42,0.03)]"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <span className="truncate text-[13.5px] font-extrabold text-[#0F172A]">
+                          {msg.senderName}
+                        </span>
+                        <span className="shrink-0 text-[9.5px] font-bold uppercase tracking-[0.6px] text-[#94A3B8]">
+                          {msg.senderRole}
+                        </span>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[9.5px] font-extrabold tracking-[0.6px] ${meta.pillBg} ${meta.pillFg}`}
+                        >
+                          {meta.upperLabel}
+                        </span>
+                        {canDelete ? (
+                          <button
+                            type="button"
+                            aria-label="Delete update"
+                            onClick={() => void deleteStandupMessage(msg.id)}
+                            className="rounded-full p-1 text-slate-400 hover:bg-red-50 hover:text-red-500"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        ) : null}
+                      </div>
+                    </div>
+                    <p className="mt-1.5 whitespace-pre-wrap text-[14px] leading-[1.4] text-[#334155]">
+                      {msg.text}
+                    </p>
+                  </div>
+                );
+              })}
+              <div ref={bottomRef} />
+            </div>
+          )}
+        </div>
+
+        {errorMsg ? (
+          <div
+            role="alert"
+            className="mx-3 mb-2 rounded-xl border border-red-500/40 bg-red-50 px-3 py-2 text-xs text-red-600"
+          >
+            {errorMsg}
+          </div>
+        ) : null}
+
+        <form
+          onSubmit={handleSubmit}
+          className="shrink-0 border-t border-[#E2E8F0] bg-white px-3.5 py-2.5"
+        >
+          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-2">
+            {(["completed", "in_progress", "blocker", "general"] as const).map(
+              (key) => {
+                const active = category === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setCategory(key)}
+                    className={`shrink-0 rounded-full border px-[11px] py-[5px] text-[11.5px] font-bold transition ${
+                      active
+                        ? "border-[#0F172A] bg-[#0F172A] text-white"
+                        : "border-[#E2E8F0] bg-[#F8FAFC] text-[#475569]"
+                    }`}
+                  >
+                    {CATEGORY_META[key].shortLabel}
+                  </button>
+                );
+              }
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              placeholder="Post standup update..."
+              className="min-w-0 flex-1 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5 text-[13.5px] text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#0F172A] focus:outline-none"
+            />
+            <button
+              type="submit"
+              disabled={sending || !text.trim()}
+              aria-label="Send standup update"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#0F172A] text-white transition active:scale-95 disabled:opacity-40"
+            >
+              <Send className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        </form>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-4">

@@ -155,7 +155,7 @@ export default function AdminDashboardPage() {
   const [outgoingGroup, setOutgoingGroup] = useState<OutgoingGroupCallRequest | null>(null);
   const [showTeamCall, setShowTeamCall] = useState(false);
   const [showStandup, setShowStandup] = useState(false);
-  const [adminTab, setAdminTab] = useState<"requests" | "team" | "activity">("requests");
+  const [adminTab, setAdminTab] = useState<"requests" | "team" | "standup" | "activity">("requests");
   const [userSearch, setUserSearch] = useState("");
   const [userRoleFilter, setUserRoleFilter] = useState<"all" | UserRole>("all");
   const [selectedMemberForProjects, setSelectedMemberForProjects] = useState<AppUser | null>(null);
@@ -986,6 +986,12 @@ export default function AdminDashboardPage() {
                   ))}
               </div>
             </section>
+          </div>
+        ) : null}
+
+        {adminTab === "standup" ? (
+          <div className="cred-detail-enter lg:hidden">
+            <TeamStandupPanel currentUser={user} projects={projects} fullHeight />
           </div>
         ) : null}
 
@@ -2012,11 +2018,14 @@ export default function AdminDashboardPage() {
         ]}
         activeTab={adminTab}
         onSelect={(id) => {
-          if (id === "standup") {
-            setShowStandup(true);
-          } else if (id === "calls") {
+          if (id === "calls") {
             setShowTeamCall(true);
-          } else if (id === "requests" || id === "team" || id === "activity") {
+          } else if (
+            id === "requests" ||
+            id === "team" ||
+            id === "standup" ||
+            id === "activity"
+          ) {
             setAdminTab(id);
           }
         }}

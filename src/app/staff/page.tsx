@@ -90,7 +90,7 @@ export default function StaffWorkspacePage() {
   const [showTeamCall, setShowTeamCall] = useState(false);
   const [showStandup, setShowStandup] = useState(false);
   const [activeTab, setActiveTab] = useState<"stage" | "dfm" | "photos" | "chat" | "calls">("chat");
-  const [mobileTab, setMobileTab] = useState<"projects" | "alerts">("projects");
+  const [mobileTab, setMobileTab] = useState<"projects" | "standup" | "alerts">("projects");
   const [mobileShowDetail, setMobileShowDetail] = useState(false);
   const [stageFilter, setStageFilter] = useState<string>("all");
   const [isMobile, setIsMobile] = useState(false);
@@ -336,6 +336,12 @@ export default function StaffWorkspacePage() {
           </div>
         ) : null}
 
+        {mobileTab === "standup" ? (
+          <div className="cred-detail-enter lg:hidden">
+            <TeamStandupPanel currentUser={user} projects={projects} fullHeight />
+          </div>
+        ) : null}
+
         {mobileTab === "alerts" ? (
           <MobileAlertsView
             notifications={notifications}
@@ -350,7 +356,7 @@ export default function StaffWorkspacePage() {
         ) : null}
 
         <div
-          className={`lg:flex lg:h-[calc(100dvh-108px)] lg:overflow-hidden lg:rounded-3xl lg:border lg:border-slate-200/90 lg:bg-white lg:shadow-[0_14px_34px_-10px_rgba(15,23,42,0.08)] ${mobileTab === "alerts" ? "hidden lg:flex" : ""
+          className={`lg:flex lg:h-[calc(100dvh-108px)] lg:overflow-hidden lg:rounded-3xl lg:border lg:border-slate-200/90 lg:bg-white lg:shadow-[0_14px_34px_-10px_rgba(15,23,42,0.08)] ${mobileTab !== "projects" ? "hidden lg:flex" : ""
             }`}
         >
           <aside
@@ -1132,13 +1138,11 @@ export default function StaffWorkspacePage() {
         ]}
         activeTab={mobileTab}
         onSelect={(id) => {
-          if (id === "standup") {
-            setShowStandup(true);
-          } else if (id === "calls") {
+          if (id === "calls") {
             setShowTeamCall(true);
-          } else if (id === "projects" || id === "alerts") {
+          } else if (id === "projects" || id === "standup" || id === "alerts") {
             setMobileTab(id);
-            if (id === "projects") setMobileShowDetail(false);
+            setMobileShowDetail(false);
           }
         }}
       />
