@@ -1106,7 +1106,7 @@ export default function StaffWorkspacePage() {
           onClose={() => setShowTeamCall(false)}
           currentUser={user}
           users={allUsers}
-          project={selectedProject}
+          project={isMobile ? (mobileShowDetail ? selectedProject : null) : selectedProject}
           onStartDirectCall={setOutgoingCall}
           onStartGroupCall={setOutgoingGroup}
         />

@@ -450,10 +450,15 @@ class PcbService {
       'attachments': nextAttachments,
       'updatedAt': now,
     });
+    final targetRole = uploader.role == 'client'
+        ? (project.assignedStaffId != null ? 'staff' : 'admin')
+        : 'client';
+    final targetUid = uploader.role == 'client'
+        ? project.assignedStaffId
+        : project.clientId;
     await _db.collection('notifications').add({
-      'recipientRole': uploader.role == 'client' ? 'staff' : 'client',
-      'recipientUid':
-          uploader.role == 'client' ? project.assignedStaffId : project.clientId,
+      'recipientRole': targetRole,
+      'recipientUid': targetUid,
       'projectId': project.id,
       'projectTitle': project.title,
       'title': 'New PCB Layout / Gerber File',

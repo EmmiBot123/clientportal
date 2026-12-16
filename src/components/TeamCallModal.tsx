@@ -96,6 +96,13 @@ function TeamCallModalInner({
     return users
       .filter((u) => u.uid !== currentUser.uid)
       .filter((u) => {
+        if (project) {
+          return (
+            u.role === "admin" ||
+            (Boolean(project.assignedStaffId) && u.uid === project.assignedStaffId) ||
+            u.uid === project.clientId
+          );
+        }
         if (!isClient) return true;
         return u.role === "admin" || allowedStaffIds.has(u.uid);
       })
@@ -123,7 +130,7 @@ function TeamCallModalInner({
     [callableUsers]
   );
   const displayedUsers =
-    currentUser.role === "client"
+    currentUser.role === "client" || Boolean(project)
       ? callableUsers
       : roleSegment === "team"
       ? teamUsers
@@ -204,7 +211,7 @@ function TeamCallModalInner({
           />
         </div>
 
-        {currentUser.role !== "client" ? (
+        {currentUser.role !== "client" && !project ? (
           <div className="flex items-center gap-2">
             <button
               type="button"

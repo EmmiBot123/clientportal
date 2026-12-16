@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../services/auth_service.dart';
-import '../widgets/pcb_splash_screen.dart';
 
 class AuthScreen extends StatefulWidget {
   final AuthService auth;
@@ -295,32 +294,23 @@ class _AuthScreenState extends State<AuthScreen>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Row(
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const TraceSyncLogo(size: 46),
-                            const SizedBox(width: 12),
-                            const Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'TraceSync',
-                                  style: TextStyle(
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: -0.5,
-                                    color: Color(0xFF0F172A),
-                                  ),
-                                ),
-                                Text(
-                                  'PCB ENGINEERING',
-                                  style: TextStyle(
-                                    fontSize: 9.5,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 1.8,
-                                    color: Color(0xFF059669),
-                                  ),
-                                ),
-                              ],
+                            Image.asset(
+                              'assets/aronlabz-logo-dark.png',
+                              height: 36,
+                              fit: BoxFit.contain,
+                            ),
+                            const SizedBox(height: 6),
+                            const Text(
+                              'PCB ENGINEERING',
+                              style: TextStyle(
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 1.8,
+                                color: Color(0xFF059669),
+                              ),
                             ),
                           ],
                         ),

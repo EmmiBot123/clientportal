@@ -2,6 +2,7 @@
 
 import React, { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import {
   Bell,
@@ -192,34 +193,14 @@ export function AppNavbar() {
               user && !isDemoMode ? "hidden lg:inline-flex" : "inline-flex"
             }`}
           >
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-900 shadow-sm">
-              <svg
-                viewBox="0 0 32 32"
-                className="h-5 w-5"
-                fill="none"
-                aria-hidden="true"
-              >
-                <path
-                  d="M7 9.5H18L23 14.5V22.5"
-                  stroke="#ffffff"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M9 22.5V16.5H15L18 19.5"
-                  stroke="#10B981"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <circle cx="7" cy="9.5" r="2.2" fill="#ffffff" />
-                <circle cx="23" cy="22.5" r="2.2" fill="#ffffff" />
-                <circle cx="9" cy="22.5" r="2.4" fill="#10B981" />
-                <circle cx="18" cy="19.5" r="2.4" fill="#10B981" />
-              </svg>
-            </span>
-            <span>TraceSync</span>
+            <Image
+              src="/aronlabz-logo-dark.svg"
+              alt="AronLabz"
+              width={118}
+              height={38}
+              className="h-7 w-auto"
+              priority
+            />
           </span>
         </Link>
 

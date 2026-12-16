@@ -97,7 +97,13 @@ class _TeamCallSheetState extends State<_TeamCallSheet> {
     final q = _search.trim().toLowerCase();
     final list = widget.allUsers.where((u) {
       if (u.uid == widget.currentUser.uid) return false;
-      if (isClient) {
+      if (widget.project != null) {
+        final p = widget.project!;
+        final isProjectParticipant = u.role == 'admin' ||
+            (p.assignedStaffId != null && u.uid == p.assignedStaffId) ||
+            u.uid == p.clientId;
+        if (!isProjectParticipant) return false;
+      } else if (isClient) {
         final isAllowed =
             u.role == 'admin' || allowedStaffIds.contains(u.uid);
         if (!isAllowed) return false;
@@ -142,7 +148,7 @@ class _TeamCallSheetState extends State<_TeamCallSheet> {
         .toList();
     final clientUsers =
         allCallable.where((u) => u.role == 'client').toList();
-    final users = isClient
+    final users = (isClient || widget.project != null)
         ? allCallable
         : (_roleSegment == 'team' ? teamUsers : clientUsers);
 
@@ -375,7 +381,7 @@ class _TeamCallSheetState extends State<_TeamCallSheet> {
             ),
           ],
           const SizedBox(height: 12),
-          if (!isClient) ...[
+          if (!isClient && widget.project == null) ...[
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Row(

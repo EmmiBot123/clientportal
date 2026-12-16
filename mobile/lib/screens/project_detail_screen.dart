@@ -1277,40 +1277,45 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
   }
 
   void _openPhotoLightbox(ProjectImage img) {
+    _openImageZoomLightbox(img.url, caption: img.caption);
+  }
+
+  void _openImageZoomLightbox(String url, {String? caption}) {
     showDialog<void>(
       context: context,
-      barrierColor: Colors.black.withValues(alpha: 0.9),
+      barrierColor: Colors.black.withValues(alpha: 0.94),
       builder: (ctx) => Dialog(
         backgroundColor: Colors.transparent,
-        insetPadding: const EdgeInsets.all(12),
+        insetPadding: EdgeInsets.zero,
         child: Stack(
           alignment: Alignment.center,
           children: [
-            InteractiveViewer(
-              minScale: 0.8,
-              maxScale: 4.0,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(18),
-                child: _SmartImage(url: img.url),
+            Positioned.fill(
+              child: InteractiveViewer(
+                minScale: 0.5,
+                maxScale: 6.0,
+                child: Center(
+                  child: _SmartImage(url: url, fit: BoxFit.contain),
+                ),
               ),
             ),
             Positioned(
-              top: 8,
-              right: 8,
+              top: MediaQuery.of(ctx).padding.top + 10,
+              right: 12,
               child: IconButton.filled(
                 style: IconButton.styleFrom(
-                  backgroundColor: Colors.black.withValues(alpha: 0.6),
+                  backgroundColor: Colors.black.withValues(alpha: 0.65),
                   foregroundColor: Colors.white,
                 ),
                 onPressed: () => Navigator.pop(ctx),
                 icon: const Icon(Icons.close_rounded),
               ),
             ),
-            if (img.caption.trim().isNotEmpty)
+            if (caption != null && caption.trim().isNotEmpty)
               Positioned(
-                bottom: 12,
-                left: 12,
-                right: 12,
+                bottom: MediaQuery.of(ctx).padding.bottom + 14,
+                left: 16,
+                right: 16,
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 14,
@@ -1321,7 +1326,7 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Text(
-                    img.caption,
+                    caption,
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       color: Colors.white,
@@ -1839,9 +1844,13 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
                                     const SizedBox(height: 3),
                                   ],
                                   if (m.imageUrl != null) ...[
-                                    ClipRRect(
-                                      borderRadius: BorderRadius.circular(12),
-                                      child: _SmartImage(url: m.imageUrl!),
+                                    GestureDetector(
+                                      onTap: () =>
+                                          _openImageZoomLightbox(m.imageUrl!),
+                                      child: ClipRRect(
+                                        borderRadius: BorderRadius.circular(12),
+                                        child: _SmartImage(url: m.imageUrl!),
+                                      ),
                                     ),
                                     if (m.text.trim().isNotEmpty)
                                       const SizedBox(height: 6),
@@ -2406,8 +2415,9 @@ class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
 
 class _SmartImage extends StatelessWidget {
   final String url;
+  final BoxFit fit;
 
-  const _SmartImage({required this.url});
+  const _SmartImage({required this.url, this.fit = BoxFit.cover});
 
   @override
   Widget build(BuildContext context) {
@@ -2415,10 +2425,10 @@ class _SmartImage extends StatelessWidget {
       final comma = url.indexOf(',');
       if (comma > 0) {
         final bytes = base64Decode(url.substring(comma + 1));
-        return Image.memory(bytes, fit: BoxFit.cover);
+        return Image.memory(bytes, fit: fit);
       }
     }
-    return Image.network(url, fit: BoxFit.cover);
+    return Image.network(url, fit: fit);
   }
 }
 

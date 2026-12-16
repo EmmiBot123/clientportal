@@ -848,7 +848,7 @@ export default function ClientPortalPage() {
           onClose={() => setShowTeamCall(false)}
           currentUser={user}
           users={allUsers}
-          project={selectedProject}
+          project={isMobile ? (mobileShowDetail ? selectedProject : null) : selectedProject}
           clientProjects={projects}
           onStartDirectCall={setOutgoingCall}
           onStartGroupCall={setOutgoingGroup}

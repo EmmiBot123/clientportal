@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useId, useRef, useState } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Download, Eye, EyeOff, LockKeyhole, LogIn, ShieldCheck, X } from "lucide-react";
 import { AppNavbar } from "@/components/AppNavbar";
@@ -147,6 +148,14 @@ export default function AuthPage() {
         }`}
       >
         <section className="cred-card flex-1 p-7 sm:p-8">
+          <Image
+            src="/aronlabz-logo-dark.svg"
+            alt="AronLabz"
+            width={130}
+            height={42}
+            className="mb-3 h-8 w-auto"
+            priority
+          />
           <span className="cred-kicker text-emerald-700">TraceSync • PCB Engineering</span>
           <h1 className="mt-1.5 text-2xl font-extrabold tracking-tight text-slate-900">
             Welcome back.

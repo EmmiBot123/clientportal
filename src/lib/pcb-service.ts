@@ -366,12 +366,20 @@ export async function uploadProjectAttachment(input: {
     updatedAt: now,
   });
 
+  const targetRole =
+    input.uploader.role === "client"
+      ? input.project.assignedStaffId
+        ? "staff"
+        : "admin"
+      : "client";
+  const targetUid =
+    input.uploader.role === "client"
+      ? input.project.assignedStaffId || null
+      : input.project.clientId;
+
   await addDoc(collection(fb.db, "notifications"), {
-    recipientRole: input.uploader.role === "client" ? "staff" : "client",
-    recipientUid:
-      input.uploader.role === "client"
-        ? input.project.assignedStaffId
-        : input.project.clientId,
+    recipientRole: targetRole,
+    recipientUid: targetUid,
     projectId: input.project.id,
     projectTitle: input.project.title,
     title: "New Gerber / Project File",
@@ -382,11 +390,8 @@ export async function uploadProjectAttachment(input: {
   });
 
   void dispatchPushNotification({
-    recipientRole: input.uploader.role === "client" ? "staff" : "client",
-    recipientUid:
-      input.uploader.role === "client"
-        ? input.project.assignedStaffId
-        : input.project.clientId,
+    recipientRole: targetRole,
+    recipientUid: targetUid,
     projectId: input.project.id,
     title: "New Gerber / Project File",
     body: `${input.uploader.name} uploaded ${attachment.name}.`,

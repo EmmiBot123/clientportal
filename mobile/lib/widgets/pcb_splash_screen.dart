@@ -140,7 +140,6 @@ class _PcbSplashScreenState extends State<PcbSplashScreen>
     with SingleTickerProviderStateMixin {
   late final AnimationController _ctrl;
   late final Animation<double> _logoScale;
-  late final Animation<double> _traceDraw;
   late final Animation<double> _textFade;
   late final Animation<double> _bgPulse;
 
@@ -155,10 +154,6 @@ class _PcbSplashScreenState extends State<PcbSplashScreen>
     _logoScale = CurvedAnimation(
       parent: _ctrl,
       curve: const Interval(0.0, 0.42, curve: Curves.easeOutBack),
-    );
-    _traceDraw = CurvedAnimation(
-      parent: _ctrl,
-      curve: const Interval(0.18, 0.75, curve: Curves.easeOutCubic),
     );
     _textFade = CurvedAnimation(
       parent: _ctrl,
@@ -201,12 +196,13 @@ class _PcbSplashScreenState extends State<PcbSplashScreen>
                     scale: Tween<double>(begin: 0.72, end: 1.0).animate(
                       _logoScale,
                     ),
-                    child: TraceSyncLogo(
-                      size: 82,
-                      traceProgress: _traceDraw.value,
+                    child: Image.asset(
+                      'assets/aronlabz-logo-dark.png',
+                      height: 64,
+                      fit: BoxFit.contain,
                     ),
                   ),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 16),
                   FadeTransition(
                     opacity: _textFade,
                     child: SlideTransition(
@@ -216,16 +212,6 @@ class _PcbSplashScreenState extends State<PcbSplashScreen>
                       ).animate(_textFade),
                       child: const Column(
                         children: [
-                          Text(
-                            'TraceSync',
-                            style: TextStyle(
-                              fontSize: 28,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.9,
-                              color: Color(0xFF0F172A),
-                            ),
-                          ),
-                          SizedBox(height: 4),
                           Text(
                             'PCB ENGINEERING',
                             style: TextStyle(
